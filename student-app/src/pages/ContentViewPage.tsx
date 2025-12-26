@@ -1,0 +1,401 @@
+import { useEffect, useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { revisionContentAPI } from '../services/api';
+import { RevisionContent, ContentBlock } from '../types';
+
+export default function ContentViewPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [content, setContent] = useState<RevisionContent | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState(40);
+  const [activeSection, setActiveSection] = useState('');
+
+  useEffect(() => {
+    if (id) {
+      fetchContent();
+    }
+  }, [id]);
+
+  const fetchContent = async () => {
+    if (!id) return;
+
+    try {
+      setLoading(true);
+      const response = await revisionContentAPI.getById(id);
+      setContent(response.data);
+      setError(null);
+    } catch (err) {
+      setError('Failed to load content. Please try again.');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const renderBlock = (block: ContentBlock) => {
+    switch (block.type) {
+      case 'title':
+        return (
+          <div className="mb-8" key={block.id}>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#e7f3ec] dark:bg-[#1f3528] text-[#0d1b13] dark:text-white text-xs font-bold uppercase tracking-wider mb-4">
+              <span className="material-symbols-outlined text-[16px]">school</span>
+              {content?.metadata.topic}
+            </div>
+            <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-[#0d1b13] dark:text-white mb-4">
+              {block.content}
+            </h1>
+          </div>
+        );
+
+      case 'text':
+        return (
+          <p
+            key={block.id}
+            className="text-lg md:text-xl text-gray-600 dark:text-gray-300 leading-relaxed mb-8"
+            dangerouslySetInnerHTML={{ __html: block.content }}
+          />
+        );
+
+      case 'section':
+        return (
+          <section
+            key={block.id}
+            className="bg-surface-light dark:bg-surface-dark rounded-2xl p-6 md:p-8 shadow-card mb-8 border border-gray-100 dark:border-white/5"
+            id={block.id}
+          >
+            {block.title && (
+              <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
+                <span className="flex items-center justify-center size-8 rounded-full bg-primary/20 text-primary-dark dark:text-primary text-sm font-bold">
+                  {block.id.match(/\d+/)?.[0] || '1'}
+                </span>
+                {block.title}
+              </h2>
+            )}
+            <div
+              className="text-gray-600 dark:text-gray-300 leading-relaxed prose dark:prose-invert max-w-none"
+              dangerouslySetInnerHTML={{ __html: block.content }}
+            />
+          </section>
+        );
+
+      case 'callout':
+        const calloutStyles = {
+          'Key Definition': {
+            bg: 'bg-[#e0f2fe] dark:bg-[#0c4a6e]/30',
+            border: 'border-blue-400',
+            iconBg: 'bg-blue-100 dark:bg-blue-900/50',
+            icon: 'menu_book',
+            iconColor: 'text-blue-600 dark:text-blue-400',
+            titleColor: 'text-blue-800 dark:text-blue-200',
+            textColor: 'text-blue-900/80 dark:text-blue-100/80',
+          },
+          'Tip': {
+            bg: 'bg-amber-50 dark:bg-amber-900/20',
+            border: 'border-amber-400',
+            iconBg: 'bg-amber-100 dark:bg-amber-900/40',
+            icon: 'lightbulb',
+            iconColor: 'text-amber-600 dark:text-amber-400',
+            titleColor: 'text-amber-800 dark:text-amber-200',
+            textColor: 'text-amber-900/80 dark:text-amber-100/80',
+          },
+          'Warning': {
+            bg: 'bg-red-50 dark:bg-red-900/20',
+            border: 'border-red-400',
+            iconBg: 'bg-red-100 dark:bg-red-900/40',
+            icon: 'warning',
+            iconColor: 'text-red-600 dark:text-red-400',
+            titleColor: 'text-red-800 dark:text-red-200',
+            textColor: 'text-red-900/80 dark:text-red-100/80',
+          },
+        };
+
+        const style = calloutStyles[block.calloutType || 'Tip'];
+
+        return (
+          <div
+            key={block.id}
+            className={`mb-8 p-6 rounded-2xl ${style.bg} border-l-4 ${style.border} flex gap-4 items-start relative overflow-hidden`}
+          >
+            <div className={`p-2 ${style.iconBg} rounded-full shrink-0 ${style.iconColor} z-10`}>
+              <span className="material-symbols-outlined">{style.icon}</span>
+            </div>
+            <div className="z-10">
+              <h3 className={`${style.titleColor} font-bold text-lg mb-1`}>
+                {block.title || block.calloutType}
+              </h3>
+              <div
+                className={`${style.textColor} text-sm leading-relaxed`}
+                dangerouslySetInnerHTML={{ __html: block.content }}
+              />
+            </div>
+            {block.calloutType === 'Tip' && (
+              <span className="material-symbols-outlined absolute -right-4 -bottom-4 text-9xl text-amber-100 dark:text-amber-900/20 rotate-12 select-none">
+                emoji_objects
+              </span>
+            )}
+          </div>
+        );
+
+      case 'code':
+        return (
+          <section key={block.id} className="mb-10" id={block.id}>
+            {block.title && (
+              <>
+                <h2 className="text-2xl font-bold mb-4">{block.title}</h2>
+                <p className="text-gray-600 dark:text-gray-300 mb-4">
+                  Example implementation in {block.language || 'code'}:
+                </p>
+              </>
+            )}
+            <div className="rounded-xl overflow-hidden bg-[#1e293b] shadow-lg border border-gray-700">
+              <div className="flex items-center justify-between px-4 py-2 bg-[#0f172a] border-b border-gray-700">
+                <div className="flex items-center gap-2">
+                  <span className="size-3 rounded-full bg-red-500"></span>
+                  <span className="size-3 rounded-full bg-yellow-500"></span>
+                  <span className="size-3 rounded-full bg-green-500"></span>
+                  <span className="ml-2 text-xs font-mono text-gray-400">
+                    {block.filename || `code.${block.language || 'txt'}`}
+                  </span>
+                </div>
+                <button
+                  onClick={() => navigator.clipboard.writeText(block.content)}
+                  className="flex items-center gap-1 text-xs font-medium text-gray-400 hover:text-white transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[16px]">content_copy</span>
+                  Copy Code
+                </button>
+              </div>
+              <div className="p-6 overflow-x-auto code-scroll">
+                <pre className="font-mono text-sm leading-relaxed text-gray-300">
+                  <code dangerouslySetInnerHTML={{ __html: block.content }} />
+                </pre>
+              </div>
+            </div>
+          </section>
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  const getSections = () => {
+    if (!content?.blocks) return [];
+    return content.blocks.filter((b) => b.type === 'section' || b.type === 'code').slice(0, 5);
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-background-light dark:bg-background-dark">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
+          <p className="mt-4 text-gray-600 dark:text-gray-400 font-medium">Loading content...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !content) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-background-light dark:bg-background-dark">
+        <div className="text-center">
+          <p className="text-red-500 text-lg font-medium">{error || 'Content not found'}</p>
+          <button
+            onClick={() => navigate('/')}
+            className="mt-4 px-8 py-3 bg-primary text-text-main rounded-2xl hover:translate-y-[-2px] transition-transform font-bold shadow-[0_4px_0_0_#24c460]"
+          >
+            Back to Home
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const titleBlock = content.blocks?.find((b) => b.type === 'title');
+  const sections = getSections();
+
+  return (
+    <div className="min-h-screen bg-background-light dark:bg-background-dark text-[#0d1b13] dark:text-white flex flex-col pb-24">
+      {/* Header */}
+      <header className="sticky top-0 z-50 bg-background-light/95 dark:bg-background-dark/95 backdrop-blur-md border-b border-[#e7f3ec] dark:border-[#1f3528]">
+        <div className="w-full max-w-[1440px] mx-auto px-4 md:px-8 py-3">
+          <div className="flex items-center justify-between gap-4">
+            <button
+              onClick={() => navigate('/')}
+              className="flex items-center justify-center size-10 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 transition-colors text-gray-500 dark:text-gray-400"
+            >
+              <span className="material-symbols-outlined text-2xl">close</span>
+            </button>
+
+            {/* Progress Bar */}
+            <div className="flex flex-col items-center flex-1 max-w-md">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+                {content.metadata.topic}
+              </h2>
+              <div className="w-full h-3 bg-[#e7f3ec] dark:bg-[#1f3528] rounded-full overflow-hidden relative">
+                <div
+                  className="absolute top-0 left-0 h-full bg-primary rounded-full transition-all duration-300"
+                  style={{ width: `${progress}%` }}
+                ></div>
+              </div>
+            </div>
+
+            {/* Bookmark Button */}
+            <div className="flex items-center gap-2">
+              <button className="hidden md:flex items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-surface-dark border border-[#e7f3ec] dark:border-[#1f3528] text-sm font-bold shadow-sm hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+                <span className="material-symbols-outlined text-[20px] text-primary">bookmark</span>
+                <span>Save</span>
+              </button>
+              <button className="md:hidden flex items-center justify-center size-10 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-primary">
+                <span className="material-symbols-outlined">bookmark</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <div className="flex-1 w-full max-w-[1440px] mx-auto flex flex-col lg:flex-row gap-6 lg:gap-8 px-4 md:px-6 py-8">
+        {/* Left Sidebar - Course Navigation */}
+        <aside className="hidden lg:flex w-60 xl:w-64 shrink-0 flex-col h-[calc(100vh-120px)] sticky top-24 overflow-y-auto custom-scroll pr-2">
+          <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4 px-2">
+            Course Syllabus
+          </h3>
+          <nav className="flex flex-col gap-4">
+            <div>
+              <button className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white dark:bg-surface-dark shadow-sm border border-[#e7f3ec] dark:border-[#1f3528] mb-2 group">
+                <div className="flex items-center gap-3">
+                  <span className="flex items-center justify-center size-6 rounded bg-primary text-[#0d1b13] text-xs font-bold">
+                    1
+                  </span>
+                  <span className="text-sm font-bold text-[#0d1b13] dark:text-white">
+                    {content.metadata.topic}
+                  </span>
+                </div>
+                <span className="material-symbols-outlined text-gray-400 text-sm">expand_more</span>
+              </button>
+              <div className="flex flex-col gap-1 pl-4 border-l-2 border-primary/20 ml-4 pb-2">
+                <a
+                  href="#"
+                  className="px-3 py-2 text-sm font-bold text-[#0d1b13] dark:text-white bg-primary/10 rounded-lg transition-colors flex items-center justify-between"
+                >
+                  <span>{content.metadata.subtopic}</span>
+                  <div className="size-2 rounded-full bg-primary animate-pulse"></div>
+                </a>
+              </div>
+            </div>
+          </nav>
+
+          <div className="mt-auto pt-6">
+            <div className="p-4 rounded-xl bg-gradient-to-br from-[#0d1b13] to-[#1a2e22] text-white shadow-lg">
+              <p className="text-xs font-bold text-primary mb-1">PRO TIP</p>
+              <p className="text-xs text-gray-300 mb-3">
+                Unlock all past papers with a Pro account.
+              </p>
+              <button className="w-full py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold transition-colors">
+                Learn More
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        {/* Main Content Area */}
+        <main className="flex-1 min-w-0 w-full">
+          {content.blocks && content.blocks.length > 0 ? (
+            content.blocks.map(renderBlock)
+          ) : (
+            <div className="text-center py-20">
+              <div className="inline-flex items-center justify-center size-20 rounded-full bg-gray-100 dark:bg-white/5 mb-4">
+                <span className="material-symbols-outlined text-4xl text-gray-400">description</span>
+              </div>
+              <p className="text-gray-600 dark:text-gray-400 text-lg font-medium">
+                Content is being prepared...
+              </p>
+              <p className="text-gray-500 dark:text-gray-500 text-sm mt-2">
+                Check back later for the complete revision notes.
+              </p>
+            </div>
+          )}
+        </main>
+
+        {/* Right Sidebar - Table of Contents */}
+        <aside className="hidden xl:block w-60 shrink-0 h-[calc(100vh-120px)] sticky top-24 overflow-y-auto custom-scroll pl-2">
+          <nav className="flex flex-col gap-6">
+            <div>
+              <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4 px-2">
+                Table of Contents
+              </h3>
+              <div className="flex flex-col gap-2 relative">
+                <div className="absolute left-6 top-6 bottom-6 w-0.5 bg-gray-100 dark:bg-white/5 -z-10"></div>
+                {sections.map((section, index) => (
+                  <a
+                    key={section.id}
+                    href={`#${section.id}`}
+                    className={
+                      index === 0
+                        ? 'flex items-center gap-3 px-4 py-3 rounded-xl bg-[#e7f3ec] dark:bg-[#1f3528] text-[#0d1b13] dark:text-white transition-colors border border-transparent shadow-sm'
+                        : 'flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 text-gray-600 dark:text-gray-300 transition-colors'
+                    }
+                  >
+                    <span className="material-symbols-outlined text-[20px]">
+                      {section.type === 'code' ? 'code' : 'book_2'}
+                    </span>
+                    <span className={index === 0 ? 'font-bold text-sm' : 'font-medium text-sm'}>
+                      {section.title || `Section ${index + 1}`}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-primary/10 border border-primary/20">
+              <div className="flex items-start gap-3">
+                <span className="material-symbols-outlined text-primary">lightbulb</span>
+                <div>
+                  <p className="text-xs font-bold text-[#0d1b13] dark:text-white mb-1">
+                    Daily Streak!
+                  </p>
+                  <p className="text-xs text-gray-600 dark:text-gray-300">
+                    Complete this topic to reach a 5-day streak.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </nav>
+        </aside>
+      </div>
+
+      {/* Bottom Navigation */}
+      <div className="fixed bottom-0 left-0 w-full bg-white dark:bg-[#15281e] border-t border-[#e7f3ec] dark:border-[#1f3528] py-4 z-40 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+        <div className="max-w-[1440px] mx-auto px-4 md:px-8 flex items-center justify-between gap-4">
+          <button
+            onClick={() => navigate('/')}
+            className="flex-1 md:flex-none md:w-40 h-12 rounded-2xl border-2 border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400 font-bold uppercase tracking-wide hover:bg-gray-50 dark:hover:bg-white/5 transition-colors flex items-center justify-center gap-2"
+          >
+            <span className="material-symbols-outlined">arrow_back</span>
+            <span className="hidden md:inline">Previous</span>
+          </button>
+
+          <div className="hidden sm:block text-center">
+            <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">
+              {content.metadata.difficulty} Level
+            </p>
+            <p className="text-sm font-bold text-[#0d1b13] dark:text-white">
+              {content.metadata.estimatedTime} min read
+            </p>
+          </div>
+
+          <button
+            onClick={() => navigate('/')}
+            className="flex-1 md:flex-none md:w-auto px-8 h-12 rounded-2xl bg-primary shadow-[0_4px_0_0_#24c460] hover:translate-y-[2px] hover:shadow-[0_2px_0_0_#24c460] active:translate-y-[4px] active:shadow-none transition-all text-[#0d1b13] font-bold uppercase tracking-wide flex items-center justify-center gap-2"
+          >
+            <span>Continue</span>
+            <span className="material-symbols-outlined">arrow_forward</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
