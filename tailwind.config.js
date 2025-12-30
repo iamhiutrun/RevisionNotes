@@ -10,6 +10,7 @@ export default {
       colors: {
         primary: "#39E079",
         "primary-hover": "#0fd451",
+        background: "#f6f8f7",
         "background-light": "#f6f8f7",
         "background-dark": "#122017",
         "surface-light": "#ffffff",

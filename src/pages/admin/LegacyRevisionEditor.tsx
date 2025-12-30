@@ -283,6 +283,14 @@ export default function LegacyRevisionEditor() {
     setHasUnsavedChanges(true);
   };
 
+  const handleReorderBlocks = (startIndex: number, endIndex: number) => {
+    const newBlocks = [...blocks];
+    const [removed] = newBlocks.splice(startIndex, 1);
+    newBlocks.splice(endIndex, 0, removed);
+    setBlocks(newBlocks);
+    setHasUnsavedChanges(true);
+  };
+
   const handleBackToSelection = () => {
     if (hasUnsavedChanges) {
       if (confirm('You have unsaved changes. Are you sure you want to go back?')) {
@@ -439,6 +447,7 @@ export default function LegacyRevisionEditor() {
                     onChange={handleBlockChange}
                     onDelete={handleBlockDelete}
                     onAdd={handleAddBlock}
+                    onReorder={handleReorderBlocks}
                   />
                 </div>
               </div>

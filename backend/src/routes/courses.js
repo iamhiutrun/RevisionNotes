@@ -19,12 +19,30 @@ const verifyToken = (req, res, next) => {
   }
 };
 
-// GET all courses
-router.get('/', verifyToken, async (req, res) => {
+// GET all courses (public access for published courses)
+router.get('/', async (req, res) => {
   try {
     const { examBoard, level, status, search } = req.query;
     
     let query = {};
+    
+    // Only allow public access to published courses unless authenticated
+    const token = req.headers.authorization?.split(' ')[1];
+    let isAuthenticated = false;
+    
+    if (token) {
+      try {
+        jwt.verify(token, process.env.JWT_SECRET);
+        isAuthenticated = true;
+      } catch (error) {
+        // Token invalid, continue as public
+      }
+    }
+    
+    // If not authenticated, only show published courses
+    if (!isAuthenticated) {
+      query.visibility = 'published';
+    }
     
     if (examBoard && examBoard !== 'all') {
       query.examBoard = examBoard;
@@ -34,7 +52,7 @@ router.get('/', verifyToken, async (req, res) => {
       query.level = level;
     }
     
-    if (status && status !== 'all') {
+    if (status && status !== 'all' && isAuthenticated) {
       query.visibility = status;
     }
     
@@ -49,15 +67,15 @@ router.get('/', verifyToken, async (req, res) => {
       .select('-units.sections.blocks') // Exclude blocks for performance
       .sort({ createdAt: -1 });
     
-    res.json(courses);
+    res.json({ success: true, data: courses });
   } catch (error) {
     console.error('Error fetching courses:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 });
 
-// GET single course by ID
-router.get('/:id', verifyToken, async (req, res) => {
+// GET single course by ID (public access for published courses)
+router.get('/:id', async (req, res) => {
   try {
     const course = await Course.findById(req.params.id);
     
@@ -65,7 +83,25 @@ router.get('/:id', verifyToken, async (req, res) => {
       return res.status(404).json({ message: 'Course not found' });
     }
     
-    res.json(course);
+    // Check authentication
+    const token = req.headers.authorization?.split(' ')[1];
+    let isAuthenticated = false;
+    
+    if (token) {
+      try {
+        jwt.verify(token, process.env.JWT_SECRET);
+        isAuthenticated = true;
+      } catch (error) {
+        // Token invalid, continue as public
+      }
+    }
+    
+    // If not authenticated, only allow access to published courses
+    if (!isAuthenticated && course.visibility !== 'published') {
+      return res.status(403).json({ message: 'Access denied. Course not published.' });
+    }
+    
+    res.json({ success: true, data: course });
   } catch (error) {
     console.error('Error fetching course:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
@@ -152,13 +188,13 @@ router.delete('/:id', verifyToken, async (req, res) => {
 
 // ===== UNIT ROUTES =====
 
-// POST add unit to course
+// POST add unit or section to course (unified endpoint)
 router.post('/:courseId/units', verifyToken, async (req, res) => {
   try {
-    const { number, title, code } = req.body;
+    const { title, status, description, parentId } = req.body;
     
-    if (!number || !title || !code) {
-      return res.status(400).json({ message: 'Missing required fields' });
+    if (!title) {
+      return res.status(400).json({ message: 'Title is required' });
     }
     
     const course = await Course.findById(req.params.courseId);
@@ -167,21 +203,48 @@ router.post('/:courseId/units', verifyToken, async (req, res) => {
       return res.status(404).json({ message: 'Course not found' });
     }
     
-    const newUnit = {
-      number,
-      title,
-      code,
-      sections: [],
-      status: 'draft',
-      order: course.units.length,
-    };
-    
-    course.units.push(newUnit);
-    await course.save();
-    
-    res.status(201).json(course);
+    // If parentId is provided, create a section under that unit
+    if (parentId) {
+      const unit = course.units.id(parentId);
+      
+      if (!unit) {
+        return res.status(404).json({ message: 'Parent unit not found' });
+      }
+      
+      const newSection = {
+        number: `${unit.sections.length + 1}`,
+        title,
+        status: status || 'draft',
+        blocks: [],
+        learningObjectives: [],
+        difficulty: 'beginner',
+        estimatedTime: 15,
+        tags: [],
+        order: unit.sections.length,
+      };
+      
+      unit.sections.push(newSection);
+      await course.save();
+      
+      res.status(201).json({ success: true, data: course });
+    } else {
+      // Create a new unit
+      const newUnit = {
+        number: course.units.length + 1,
+        title,
+        code: `U${course.units.length + 1}`,
+        sections: [],
+        status: status || 'draft',
+        order: course.units.length,
+      };
+      
+      course.units.push(newUnit);
+      await course.save();
+      
+      res.status(201).json({ success: true, data: course });
+    }
   } catch (error) {
-    console.error('Error creating unit:', error);
+    console.error('Error creating unit/section:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 });
@@ -189,7 +252,7 @@ router.post('/:courseId/units', verifyToken, async (req, res) => {
 // PUT update unit
 router.put('/:courseId/units/:unitId', verifyToken, async (req, res) => {
   try {
-    const { number, title, code, status } = req.body;
+    const { number, title, code, status, description } = req.body;
     
     const course = await Course.findById(req.params.courseId);
     
@@ -210,7 +273,7 @@ router.put('/:courseId/units/:unitId', verifyToken, async (req, res) => {
     
     await course.save();
     
-    res.json(course);
+    res.json({ success: true, data: course });
   } catch (error) {
     console.error('Error updating unit:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
@@ -229,7 +292,7 @@ router.delete('/:courseId/units/:unitId', verifyToken, async (req, res) => {
     course.units.id(req.params.unitId).deleteOne();
     await course.save();
     
-    res.json({ message: 'Unit deleted successfully', course });
+    res.json({ success: true, message: 'Unit deleted successfully', data: course });
   } catch (error) {
     console.error('Error deleting unit:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
@@ -274,7 +337,7 @@ router.post('/:courseId/units/:unitId/sections', verifyToken, async (req, res) =
     unit.sections.push(newSection);
     await course.save();
     
-    res.status(201).json(course);
+    res.status(201).json({ success: true, data: course });
   } catch (error) {
     console.error('Error creating section:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
@@ -315,7 +378,7 @@ router.put('/:courseId/units/:unitId/sections/:sectionId', verifyToken, async (r
     
     await course.save();
     
-    res.json(course);
+    res.json({ success: true, data: course });
   } catch (error) {
     console.error('Error updating section:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
@@ -378,7 +441,7 @@ router.delete('/:courseId/units/:unitId/sections/:sectionId', verifyToken, async
     unit.sections.id(req.params.sectionId).deleteOne();
     await course.save();
     
-    res.json({ message: 'Section deleted successfully', course });
+    res.json({ success: true, message: 'Section deleted successfully', data: course });
   } catch (error) {
     console.error('Error deleting section:', error);
     res.status(500).json({ message: 'Server error', error: error.message });

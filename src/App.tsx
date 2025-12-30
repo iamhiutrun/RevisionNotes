@@ -5,6 +5,7 @@ import AdminLogin from './pages/AdminLogin';
 import Dashboard from './pages/admin/Dashboard';
 import CourseManagement from './pages/admin/CourseManagement';
 import CourseForm from './pages/admin/CourseForm';
+import CourseStructure from './pages/admin/CourseStructure';
 import UnitManagement from './pages/admin/UnitManagement';
 import SectionManagement from './pages/admin/SectionManagement';
 import SectionEditor from './pages/admin/SectionEditor';
@@ -21,9 +22,11 @@ function App() {
         
         {/* Protected Admin Routes */}
         <Route path="/admin" element={<ProtectedRoute><AdminLayout><Dashboard /></AdminLayout></ProtectedRoute>} />
+        <Route path="/admin/dashboard" element={<ProtectedRoute><AdminLayout><Dashboard /></AdminLayout></ProtectedRoute>} />
         <Route path="/admin/courses" element={<ProtectedRoute><AdminLayout><CourseManagement /></AdminLayout></ProtectedRoute>} />
         <Route path="/admin/courses/new" element={<ProtectedRoute><AdminLayout><CourseForm /></AdminLayout></ProtectedRoute>} />
-        <Route path="/admin/courses/:id" element={<ProtectedRoute><AdminLayout><CourseForm /></AdminLayout></ProtectedRoute>} />
+        <Route path="/admin/courses/:courseId" element={<ProtectedRoute><CourseStructure /></ProtectedRoute>} />
+        <Route path="/admin/courses/:courseId/edit" element={<ProtectedRoute><AdminLayout><CourseForm /></AdminLayout></ProtectedRoute>} />
         <Route path="/admin/courses/:courseId/units" element={<ProtectedRoute><AdminLayout><UnitManagement /></AdminLayout></ProtectedRoute>} />
         <Route path="/admin/courses/:courseId/units/:unitId/sections" element={<ProtectedRoute><AdminLayout><SectionManagement /></AdminLayout></ProtectedRoute>} />
           <Route path="/admin/courses/:courseId/units/:unitId/sections/:sectionId/edit" element={<ProtectedRoute><SectionEditor /></ProtectedRoute>} />          <Route path="/admin/courses/:courseId/units/:unitId/sections/:sectionId/flashcards" element={<ProtectedRoute><AdminLayout><FlashcardManagement /></AdminLayout></ProtectedRoute>} />

@@ -51,6 +51,13 @@ export default function AdminDashboard() {
         <h2 className="text-lg font-bold text-[#0e141b] mb-4">Quick Actions</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <Link
+            to="/admin/courses"
+            className="flex items-center gap-3 p-4 rounded-lg border border-[#d0dbe7] hover:border-primary hover:bg-primary/5 transition-all group"
+          >
+            <span className="material-symbols-outlined text-primary">school</span>
+            <span className="text-sm font-medium text-[#0e141b] group-hover:text-primary">Manage Courses</span>
+          </Link>
+          <Link
             to="/admin/courses/new"
             className="flex items-center gap-3 p-4 rounded-lg border border-[#d0dbe7] hover:border-primary hover:bg-primary/5 transition-all group"
           >
@@ -70,13 +77,6 @@ export default function AdminDashboard() {
           >
             <span className="material-symbols-outlined text-primary">help</span>
             <span className="text-sm font-medium text-[#0e141b] group-hover:text-primary">New Question</span>
-          </Link>
-          <Link
-            to="/admin/flashcards/new"
-            className="flex items-center gap-3 p-4 rounded-lg border border-[#d0dbe7] hover:border-primary hover:bg-primary/5 transition-all group"
-          >
-            <span className="material-symbols-outlined text-primary">style</span>
-            <span className="text-sm font-medium text-[#0e141b] group-hover:text-primary">New Flashcard</span>
           </Link>
         </div>
       </div>

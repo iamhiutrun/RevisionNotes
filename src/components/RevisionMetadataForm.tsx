@@ -1,4 +1,130 @@
 import { Metadata } from '../types';
+import { useState, useRef, useEffect } from 'react';
+
+interface SearchableSelectProps {
+  label: string;
+  value: string;
+  options: string[];
+  onChange: (value: string) => void;
+  placeholder?: string;
+}
+
+function SearchableSelect({ label, value, options, onChange, placeholder }: SearchableSelectProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [localOptions, setLocalOptions] = useState<string[]>(options);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setLocalOptions(options);
+  }, [options]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+        setSearch('');
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const filteredOptions = localOptions.filter(opt =>
+    opt.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const exactMatch = localOptions.some(opt => 
+    opt.toLowerCase() === search.toLowerCase()
+  );
+
+  const handleSelect = (option: string) => {
+    onChange(option);
+    setIsOpen(false);
+    setSearch('');
+  };
+
+  const handleCreateNew = () => {
+    if (search.trim() && !exactMatch) {
+      const newOption = search.trim();
+      setLocalOptions([...localOptions, newOption]);
+      onChange(newOption);
+      setIsOpen(false);
+      setSearch('');
+    }
+  };
+
+  return (
+    <div className="relative" ref={dropdownRef}>
+      <label className="admin-label">{label}</label>
+      <div className="relative">
+        <input
+          ref={inputRef}
+          type="text"
+          className="admin-input pr-8"
+          value={isOpen ? search : value}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            if (!isOpen) setIsOpen(true);
+          }}
+          onFocus={() => setIsOpen(true)}
+          placeholder={placeholder || `Select or type ${label.toLowerCase()}...`}
+        />
+        <button
+          type="button"
+          onClick={() => setIsOpen(!isOpen)}
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+        >
+          <span className="material-symbols-outlined text-[20px]">
+            {isOpen ? 'expand_less' : 'expand_more'}
+          </span>
+        </button>
+      </div>
+      
+      {isOpen && (
+        <div className="absolute z-50 w-full mt-1 bg-white dark:bg-surface-dark border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+          {filteredOptions.length === 0 && !search.trim() && (
+            <div className="px-4 py-3 text-sm text-gray-500">
+              No options available
+            </div>
+          )}
+          
+          {filteredOptions.map((option, index) => (
+            <button
+              key={index}
+              type="button"
+              onClick={() => handleSelect(option)}
+              className="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-800 text-sm transition-colors flex items-center justify-between"
+            >
+              <span>{option}</span>
+              {value === option && (
+                <span className="material-symbols-outlined text-primary text-[18px]">check</span>
+              )}
+            </button>
+          ))}
+          
+          {search.trim() && !exactMatch && (
+            <button
+              type="button"
+              onClick={handleCreateNew}
+              className="w-full text-left px-4 py-2 bg-primary/5 hover:bg-primary/10 text-primary font-medium text-sm transition-colors flex items-center gap-2 border-t border-gray-200 dark:border-gray-700"
+            >
+              <span className="material-symbols-outlined text-[18px]">add</span>
+              <span>Create "{search}"</span>
+            </button>
+          )}
+          
+          {filteredOptions.length === 0 && search.trim() && exactMatch && (
+            <div className="px-4 py-3 text-sm text-gray-500">
+              No matches found
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface RevisionMetadataFormProps {
   metadata: Metadata;
@@ -58,31 +184,34 @@ export default function RevisionMetadataForm({ metadata, onChange }: RevisionMet
 
       {/* Row 2: Topic, Subtopic */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-        <div>
-          <label className="admin-label">Topic</label>
-          <select
-            className="admin-input"
-            value={metadata.topic}
-            onChange={(e) => onChange({ topic: e.target.value })}
-          >
-            <option>1. Data Representation</option>
-            <option>2. Computer Systems</option>
-            <option>3. Networks</option>
-            <option>4. Algorithms</option>
-          </select>
-        </div>
-        <div>
-          <label className="admin-label">Subtopic</label>
-          <select
-            className="admin-input"
-            value={metadata.subtopic}
-            onChange={(e) => onChange({ subtopic: e.target.value })}
-          >
-            <option>1.1 Binary</option>
-            <option>1.2 Number Systems</option>
-            <option>1.3 Hexadecimal</option>
-          </select>
-        </div>
+        <SearchableSelect
+          label="Topic (Unit)"
+          value={metadata.topic}
+          options={[
+            '1. Data Representation',
+            '2. Computer Systems',
+            '3. Networks',
+            '4. Algorithms',
+            '5. Programming Fundamentals',
+            '6. Data Structures',
+          ]}
+          onChange={(value) => onChange({ topic: value })}
+          placeholder="Select or create new topic..."
+        />
+        <SearchableSelect
+          label="Subtopic (Section)"
+          value={metadata.subtopic}
+          options={[
+            '1.1 Binary',
+            '1.2 Number Systems',
+            '1.3 Hexadecimal',
+            '1.4 Character Encoding',
+            '1.5 Images',
+            '1.6 Sound',
+          ]}
+          onChange={(value) => onChange({ subtopic: value })}
+          placeholder="Select or create new subtopic..."
+        />
       </div>
 
       {/* Row 3: Type, Difficulty, Time */}

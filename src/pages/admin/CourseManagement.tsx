@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { courseAPI } from '../../services/api';
-import { getProgramDisplayName } from '../../utils/programMapping';
 
 interface Course {
   _id: string;
@@ -15,70 +14,33 @@ interface Course {
   units?: any[];
 }
 
+// Icon and color mapping for different programs
+const PROGRAM_STYLES: Record<string, { bg: string; text: string; icon: string }> = {
+  'GCSE': { bg: 'bg-primary-light', text: 'text-primary-dark', icon: 'code_blocks' },
+  'A-Level': { bg: 'bg-purple-50', text: 'text-purple-500', icon: 'terminal' },
+  'AP': { bg: 'bg-blue-50', text: 'text-blue-500', icon: 'hub' },
+  'IB': { bg: 'bg-pink-50', text: 'text-pink-500', icon: 'language' },
+};
+
 export default function CourseManagement() {
+  const navigate = useNavigate();
   const [courses, setCourses] = useState<Course[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterBoard, setFilterBoard] = useState('all');
-  const [filterLevel, setFilterLevel] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     fetchCourses();
-  }, [searchQuery, filterBoard, filterLevel, filterStatus]);
+  }, []);
 
   const fetchCourses = async () => {
     try {
       setLoading(true);
-      setError('');
-      const data = await courseAPI.getAll({
-        examBoard: filterBoard,
-        level: filterLevel,
-        status: filterStatus,
-        search: searchQuery,
-      });
-      setCourses(data);
+      const response = await courseAPI.getAll({});
+      setCourses(response.data || []);
     } catch (err: any) {
       console.error('Error fetching courses:', err);
-      setError(err.message || 'Failed to load courses');
-      // Fallback to mock data if API fails
-      const mockCourses: Course[] = [
-        {
-          _id: '1',
-          title: 'Computer Science A-Level',
-          program: 'A-Level',
-          level: 'AS & A2',
-          examCode: '9618',
-          examBoard: 'Cambridge',
-          visibility: 'published',
-          updatedAt: new Date().toISOString(),
-          units: [],
-        },
-        {
-          _id: '2',
-          title: 'IGCSE Computer Science',
-          program: 'GCSE',
-          level: 'IGCSE',
-          examCode: '0478',
-          examBoard: 'Cambridge',
-          visibility: 'published',
-          updatedAt: new Date().toISOString(),
-          units: [],
-        },
-        {
-          _id: '3',
-          title: 'AP Computer Science A',
-          program: 'AP',
-          level: 'AP',
-          examCode: 'AP CSA',
-          examBoard: 'College Board',
-          visibility: 'draft',
-          updatedAt: new Date().toISOString(),
-          units: [],
-        },
-      ];
-      setCourses(mockCourses);
     } finally {
       setLoading(false);
     }
@@ -88,7 +50,7 @@ export default function CourseManagement() {
     if (window.confirm('Are you sure you want to delete this course? This action cannot be undone.')) {
       try {
         await courseAPI.delete(id);
-        await fetchCourses(); // Refresh the list
+        await fetchCourses();
       } catch (err: any) {
         alert('Failed to delete course: ' + err.message);
       }
@@ -101,278 +63,202 @@ export default function CourseManagement() {
         course.examCode.toLowerCase().includes(searchQuery.toLowerCase());
       if (!matchesSearch) return false;
     }
+    if (filterBoard !== 'all' && course.examBoard !== filterBoard) return false;
     if (filterStatus !== 'all' && course.visibility !== filterStatus) return false;
     return true;
   });
 
-  const statusCounts = {
-    all: courses.length,
-    published: courses.filter(c => c.visibility === 'published').length,
-    draft: courses.filter(c => c.visibility === 'draft').length,
-  };
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const getProgramStyle = (program: string) => {
+    return PROGRAM_STYLES[program] || PROGRAM_STYLES['GCSE'];
   };
 
   return (
-    <div className="max-w-[1280px] mx-auto p-6 lg:p-10 flex flex-col gap-8">
-      {/* Breadcrumbs & Header */}
-      <div className="flex flex-col gap-6">
-        <div className="flex items-center gap-2 text-[#4e7397] text-sm">
-          <Link to="/admin" className="hover:text-primary transition-colors">
-            Home
-          </Link>
-          <span className="text-[#d0dbe7]">/</span>
-          <span className="text-[#0e141b] font-medium">Courses</span>
+    <>
+      {/* Header */}
+      <header className="h-20 bg-surface border-b border-border-subtle flex items-center justify-between px-8 sticky top-0 z-10">
+        <div>
+          <nav className="flex text-sm text-text-muted mb-1">
+            <span className="hover:text-slate-700 cursor-pointer">Admin</span>
+            <span className="mx-2">/</span>
+            <span className="font-medium text-text-main">Course Management</span>
+          </nav>
+          <h1 className="text-2xl font-bold font-display text-text-main tracking-tight">Courses</h1>
         </div>
-
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-          <div className="flex flex-col gap-2 max-w-2xl">
-            <h2 className="text-[#0e141b] text-3xl font-bold tracking-tight">Course Management</h2>
-            <p className="text-[#4e7397] text-sm leading-relaxed">
-              Create and manage Computer Science courses for different exam boards and
-              qualification levels. Each course contains structured units and sections.
-            </p>
-          </div>
-          <Link
-            to="/admin/courses/new"
-            className="flex shrink-0 items-center justify-center gap-2 rounded-lg bg-primary hover:bg-blue-600 text-white px-5 py-2.5 text-sm font-medium transition-colors shadow-sm shadow-blue-200 focus:ring-2 focus:ring-offset-2 focus:ring-primary"
-          >
-            <span className="material-symbols-outlined text-[20px]">add</span>
-            <span>New Course</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* Filters & Search */}
-      <div className="bg-white p-4 rounded-xl border border-[#d0dbe7] shadow-sm flex flex-col gap-4">
-        <div className="flex flex-col lg:flex-row gap-4">
-          {/* Search */}
-          <div className="relative flex-1 min-w-[280px]">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#93adc8] material-symbols-outlined select-none">
+        <div className="flex items-center gap-4">
+          <div className="relative group">
+            <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors">
               search
             </span>
             <input
-              className="w-full pl-10 pr-4 h-11 rounded-lg border border-[#d0dbe7] bg-slate-50 text-[#0e141b] focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary placeholder:text-[#93adc8] text-sm transition-all"
-              placeholder="Search by course name or code..."
+              className="pl-10 pr-4 py-2.5 w-64 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-primary focus:ring-0 text-sm transition-all shadow-sm"
+              placeholder="Search courses..."
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
+          <button
+            onClick={() => navigate('/admin/courses/new')}
+            className="flex items-center gap-2 bg-slate-900 text-white hover:bg-slate-800 px-5 py-2.5 rounded-xl text-sm font-bold shadow-soft transition-all transform active:scale-95"
+          >
+            <span className="material-symbols-outlined text-[20px]">add</span>
+            Create Course
+          </button>
+        </div>
+      </header>
 
-          {/* Filters */}
-          <div className="flex gap-3 flex-wrap sm:flex-nowrap">
-            <div className="relative min-w-[180px] w-full sm:w-auto">
-              <select
-                className="w-full appearance-none pl-4 pr-10 h-11 rounded-lg border border-[#d0dbe7] bg-slate-50 text-[#0e141b] focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-sm cursor-pointer"
-                value={filterBoard}
-                onChange={(e) => setFilterBoard(e.target.value)}
-              >
-                <option value="">Exam Board: All</option>
-                <option value="AQA">AQA</option>
-                <option value="Cambridge">Cambridge</option>
-                <option value="OCR">OCR</option>
-                <option value="Pearson">Pearson</option>
-                <option value="College Board">College Board</option>
-              </select>
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[#4e7397] material-symbols-outlined pointer-events-none select-none">
-                expand_more
-              </span>
-            </div>
-
-            <div className="relative min-w-[160px] w-full sm:w-auto">
-              <select
-                className="w-full appearance-none pl-4 pr-10 h-11 rounded-lg border border-[#d0dbe7] bg-slate-50 text-[#0e141b] focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-sm cursor-pointer"
-                value={filterLevel}
-                onChange={(e) => setFilterLevel(e.target.value)}
-              >
-                <option value="">Level: All</option>
-                <option value="GCSE">GCSE</option>
-                <option value="IGCSE">IGCSE</option>
-                <option value="A-Level">A-Level</option>
-                <option value="AS-Level">AS-Level</option>
-                <option value="AP">AP</option>
-              </select>
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[#4e7397] material-symbols-outlined pointer-events-none select-none">
-                expand_more
-              </span>
-            </div>
+      {/* Main Content */}
+      <div className="flex-1 overflow-y-auto p-8">
+        <div className="max-w-6xl mx-auto">
+          {/* Filter Bar */}
+          <div className="flex flex-wrap items-center gap-3 mb-6">
+            <button
+              onClick={() => setFilterBoard('all')}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-sm font-medium shadow-sm transition-colors ${
+                filterBoard === 'all'
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white border-slate-200 text-slate-600 hover:border-primary hover:text-primary'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[18px]">filter_list</span>
+              All Exam Boards
+            </button>
+            <button
+              onClick={() => setFilterStatus('all')}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-sm font-medium shadow-sm transition-colors ${
+                filterStatus === 'all'
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white border-slate-200 text-slate-600 hover:border-primary hover:text-primary'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[18px]">sort</span>
+              Status: Any
+            </button>
+            <div className="flex-1"></div>
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
+              Showing {filteredCourses.length} course{filteredCourses.length !== 1 ? 's' : ''}
+            </span>
           </div>
-        </div>
 
-        {/* Status Tabs */}
-        <div className="flex items-center gap-3 overflow-x-auto pb-1 border-t border-[#e7edf3] pt-4 mt-1">
-          <span className="text-xs font-semibold text-[#4e7397] uppercase tracking-wide mr-1 shrink-0">
-            Status
-          </span>
-          <button
-            onClick={() => setFilterStatus('all')}
-            className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors shadow-sm ${
-              filterStatus === 'all'
-                ? 'bg-primary text-white'
-                : 'text-[#4e7397] hover:bg-slate-50 hover:text-[#0e141b]'
-            }`}
-          >
-            <span>All</span>
-            <span className="text-xs">{statusCounts.all}</span>
-          </button>
-          <button
-            onClick={() => setFilterStatus('published')}
-            className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-              filterStatus === 'published'
-                ? 'bg-primary text-white'
-                : 'text-[#4e7397] hover:bg-slate-50 hover:text-[#0e141b]'
-            }`}
-          >
-            <span>Published</span>
-            <span className="text-xs">{statusCounts.published}</span>
-          </button>
-          <button
-            onClick={() => setFilterStatus('draft')}
-            className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-              filterStatus === 'draft'
-                ? 'bg-primary text-white'
-                : 'text-[#4e7397] hover:bg-slate-50 hover:text-[#0e141b]'
-            }`}
-          >
-            <span>Draft</span>
-            <span className="text-xs">{statusCounts.draft}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Table */}
-      <div className="bg-white rounded-xl border border-[#d0dbe7] shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[900px]">
-            <thead>
-              <tr className="bg-slate-50 border-b border-[#d0dbe7]">
-                <th className="py-4 px-6 text-xs font-bold text-[#4e7397] uppercase tracking-wider w-[30%]">
-                  Course Name
-                </th>
-                <th className="py-4 px-6 text-xs font-bold text-[#4e7397] uppercase tracking-wider w-[15%]">
-                  Program
-                </th>
-                <th className="py-4 px-6 text-xs font-bold text-[#4e7397] uppercase tracking-wider w-[12%]">
-                  Exam Board
-                </th>
-                <th className="py-4 px-6 text-xs font-bold text-[#4e7397] uppercase tracking-wider w-[10%]">
-                  Code
-                </th>
-                <th className="py-4 px-6 text-xs font-bold text-[#4e7397] uppercase tracking-wider w-[10%]">
-                  Level
-                </th>
-                <th className="py-4 px-6 text-xs font-bold text-[#4e7397] uppercase tracking-wider w-[13%]">
-                  Status
-                </th>
-                <th className="py-4 px-6 text-xs font-bold text-[#4e7397] uppercase tracking-wider w-[15%] text-right">
-                  Last Modified
-                </th>
-                <th className="py-4 px-6 text-xs font-bold text-[#4e7397] uppercase tracking-wider w-[10%] text-center">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#e7edf3]">
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-[#4e7397]">
-                    Loading courses...
-                  </td>
-                </tr>
-              ) : filteredCourses.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-[#4e7397]">
-                    No courses found
-                  </td>
-                </tr>
+          {/* Courses List */}
+          {loading ? (
+            <div className="flex items-center justify-center py-20">
+              <div className="text-center">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
+                <p className="mt-4 text-slate-600 font-medium">Loading courses...</p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-4">
+              {filteredCourses.length === 0 ? (
+                <div className="text-center py-20">
+                  <span className="material-symbols-outlined text-6xl text-slate-300 mb-4">school_off</span>
+                  <p className="text-slate-500 mb-4">No courses found.</p>
+                  <button
+                    onClick={() => navigate('/admin/courses/new')}
+                    className="px-6 py-2.5 bg-primary text-slate-900 rounded-xl font-bold hover:bg-primary-dark transition-colors"
+                  >
+                    Create Your First Course
+                  </button>
+                </div>
               ) : (
-                filteredCourses.map((course) => (
-                  <tr key={course._id} className="hover:bg-slate-50 transition-colors group">
-                    <td className="py-4 px-6">
-                      <Link
-                        to={`/admin/courses/${course._id}`}
-                        className="text-sm font-semibold text-[#0e141b] hover:text-primary transition-colors block"
-                      >
-                        {course.title}
-                      </Link>
-                      {course.units && course.units.length > 0 && (
-                        <p className="text-xs text-[#4e7397] mt-1">{course.units.length} units</p>
-                      )}
-                    </td>
-                    <td className="py-4 px-6 text-sm text-[#0e141b] font-medium">
-                      {getProgramDisplayName(course.program)}
-                    </td>
-                    <td className="py-4 px-6 text-sm text-[#4e7397]">{course.examBoard}</td>
-                    <td className="py-4 px-6 text-sm font-mono text-[#0e141b]">{course.examCode}</td>
-                    <td className="py-4 px-6 text-sm text-[#0e141b]">{course.level}</td>
-                    <td className="py-4 px-6">
-                      <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
-                          course.visibility === 'published'
-                            ? 'bg-primary/10 text-primary border-primary/20'
-                            : 'bg-amber-50 text-amber-700 border-amber-200'
-                        }`}
-                      >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full mr-1.5 ${
-                            course.visibility === 'published' ? 'bg-primary' : 'bg-amber-500'
-                          }`}
-                        />
-                        {course.visibility === 'published' ? 'Published' : 'Draft'}
-                      </span>
-                    </td>
-                    <td className="py-4 px-6 text-sm text-[#4e7397] text-right">{formatDate(course.updatedAt)}</td>
-                    <td className="py-4 px-6 text-center">
-                      <div className="relative group/menu inline-block">
-                        <button className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
-                          <span className="material-symbols-outlined text-[#4e7397]">more_vert</span>
-                        </button>
-                        <div className="hidden group-hover/menu:block absolute right-0 mt-1 w-48 bg-white rounded-lg shadow-lg border border-[#d0dbe7] py-1 z-10">
-                          <Link
-                            to={`/admin/courses/${course._id}`}
-                            className="flex items-center gap-2 px-4 py-2 text-sm text-[#0e141b] hover:bg-slate-50"
-                          >
-                            <span className="material-symbols-outlined text-[18px]">edit</span>
-                            <span>Edit</span>
-                          </Link>
-                          <Link
-                            to={`/admin/courses/${course._id}/units`}
-                            className="flex items-center gap-2 px-4 py-2 text-sm text-[#0e141b] hover:bg-slate-50"
-                          >
-                            <span className="material-symbols-outlined text-[18px]">book_2</span>
-                            <span>Manage Units</span>
-                          </Link>
+                filteredCourses.map((course) => {
+                  const style = getProgramStyle(course.program);
+                  return (
+                    <div
+                      key={course._id}
+                      className="group bg-surface rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-card hover:border-primary/50 transition-all duration-200"
+                    >
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                        {/* Course Info */}
+                        <div className="flex items-start gap-5 flex-1">
+                          <div className={`size-14 rounded-xl ${style.bg} flex items-center justify-center ${style.text} shrink-0`}>
+                            <span className="material-symbols-outlined text-[28px]">{style.icon}</span>
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-3 mb-1">
+                              <h3 className="text-lg font-bold font-display text-slate-900 group-hover:text-primary-dark transition-colors">
+                                {course.title}
+                              </h3>
+                              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-500 uppercase tracking-wider border border-slate-200">
+                                {course.examCode}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-3 text-sm text-slate-500">
+                              <span className="flex items-center gap-1">
+                                <span className="material-symbols-outlined text-[16px]">school</span>
+                                {course.examBoard}
+                              </span>
+                              <span className="w-1 h-1 rounded-full bg-slate-300"></span>
+                              <span className="font-medium text-slate-600">{course.level}</span>
+                              <span className="w-1 h-1 rounded-full bg-slate-300"></span>
+                              <span>{course.units?.length || 0} Units</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Status Badge */}
+                        <div className="flex items-center md:justify-center w-32 shrink-0">
+                          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${
+                            course.visibility === 'published'
+                              ? 'bg-green-50 text-green-700 border-green-100'
+                              : 'bg-amber-50 text-amber-700 border-amber-100'
+                          }`}>
+                            <span className={`w-2 h-2 rounded-full ${
+                              course.visibility === 'published' ? 'bg-green-500' : 'bg-amber-500'
+                            }`}></span>
+                            {course.visibility === 'published' ? 'Published' : 'Draft'}
+                          </span>
+                        </div>
+
+                        {/* Actions */}
+                        <div className="flex items-center gap-3 shrink-0">
                           <button
-                            onClick={() => {
-                              // TODO: Implement duplicate
-                            }}
-                            className="w-full flex items-center gap-2 px-4 py-2 text-sm text-[#0e141b] hover:bg-slate-50"
+                            onClick={() => navigate(`/admin/courses/${course._id}`)}
+                            className="px-4 py-2 bg-primary text-slate-900 font-bold text-sm rounded-lg shadow-[0_3px_0_0_#24c762] hover:bg-primary-dark hover:shadow-[0_2px_0_0_#1ea350] hover:translate-y-[1px] active:translate-y-[3px] active:shadow-none transition-all flex items-center gap-2"
                           >
-                            <span className="material-symbols-outlined text-[18px]">content_copy</span>
-                            <span>Duplicate</span>
+                            <span className="material-symbols-outlined text-[18px]">edit_document</span>
+                            Manage Content
                           </button>
-                          <div className="border-t border-[#e7edf3] my-1" />
+                          <div className="w-px h-8 bg-slate-200 mx-1"></div>
+                          <button
+                            onClick={() => navigate(`/admin/courses/${course._id}/edit`)}
+                            className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-lg transition-colors"
+                            title="Edit details"
+                          >
+                            <span className="material-symbols-outlined">edit</span>
+                          </button>
+                          <button
+                            className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-lg transition-colors"
+                            title="Duplicate"
+                          >
+                            <span className="material-symbols-outlined">content_copy</span>
+                          </button>
                           <button
                             onClick={() => handleDelete(course._id)}
-                            className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50"
+                            className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                            title="Delete"
                           >
-                            <span className="material-symbols-outlined text-[18px]">delete</span>
-                            <span>Delete</span>
+                            <span className="material-symbols-outlined">delete</span>
                           </button>
                         </div>
                       </div>
-                    </td>
-                  </tr>
-                ))
+                    </div>
+                  );
+                })
               )}
-            </tbody>
-          </table>
+            </div>
+          )}
+
+          {filteredCourses.length > 0 && (
+            <div className="mt-8 flex justify-center">
+              <button className="text-sm font-medium text-slate-500 hover:text-primary transition-colors">
+                Load more courses...
+              </button>
+            </div>
+          )}
         </div>
       </div>
-    </div>
+    </>
   );
 }

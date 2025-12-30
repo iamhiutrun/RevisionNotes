@@ -1,30 +1,17 @@
 import { useState, useEffect } from 'react';
-import { Metadata, ContentBlock } from '../types';
+import { useNavigate } from 'react-router-dom';
 
-interface RevisionContent {
+interface Course {
   _id: string;
-  metadata: Metadata;
-  blocks: ContentBlock[];
-  createdAt: string;
-  updatedAt: string;
-}
-
-interface TopicSection {
-  id: number;
   title: string;
-  icon: string;
-  color: string;
-  borderColor: string;
-  bgColor: string;
-  ringColor: string;
-  subtopics: {
-    id: string;
-    title: string;
-    contentId: string;
-    metadata: Metadata;
-    createdAt: string;
-  }[];
-  total: number;
+  program: string;
+  examBoard: string;
+  examCode: string;
+  level: string;
+  description: string;
+  visibility: 'draft' | 'published';
+  units?: any[];
+  updatedAt: string;
 }
 
 interface AdminDashboardProps {
@@ -33,32 +20,96 @@ interface AdminDashboardProps {
   onViewAsStudent: () => void;
 }
 
+// Color mapping for different programs
+const PROGRAM_COLORS: Record<string, { bg: string; icon: string; text: string; accent: string }> = {
+  'GCSE': { bg: 'bg-emerald-50 dark:bg-emerald-900/20', icon: 'school', text: 'text-emerald-500', accent: 'emerald' },
+  'A-Level': { bg: 'bg-purple-50 dark:bg-purple-900/20', icon: 'terminal', text: 'text-purple-500', accent: 'purple' },
+  'AP': { bg: 'bg-blue-50 dark:bg-blue-900/20', icon: 'code_blocks', text: 'text-blue-500', accent: 'blue' },
+  'IB': { bg: 'bg-indigo-50 dark:bg-indigo-900/20', icon: 'language', text: 'text-indigo-500', accent: 'indigo' },
+};
+
 export default function AdminDashboard({ onCreateNew, onEditContent, onViewAsStudent }: AdminDashboardProps) {
-  const [contents, setContents] = useState<RevisionContent[]>([]);
+  const navigate = useNavigate();
+  const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedProgram, setSelectedProgram] = useState<string>('all');
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newCourse, setNewCourse] = useState({
+    title: '',
+    program: 'GCSE',
+    examBoard: 'Cambridge',
+    examCode: '',
+    level: '',
+    description: '',
+    visibility: 'draft' as 'draft' | 'published'
+  });
 
   useEffect(() => {
-    fetchContents();
+    fetchCourses();
   }, []);
 
-  const fetchContents = async () => {
+  const fetchCourses = async () => {
     try {
       setLoading(true);
-      const response = await fetch('http://localhost:3001/api/revision-content');
+      const token = localStorage.getItem('authToken');
+      const response = await fetch('http://localhost:3001/api/courses', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
       const data = await response.json();
-      setContents(data.data || []);
+      setCourses(data.data || []);
       setError(null);
     } catch (err) {
-      setError('Failed to load content. Please try again.');
+      setError('Failed to load courses. Please try again.');
       console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const handleSelectCourse = (courseId: string) => {
+    // Navigate to course management (units, sections, etc.)
+    navigate(`/admin/courses/${courseId}`);
+  };
+
+  const handleCreateCourse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const token = localStorage.getItem('authToken');
+      const response = await fetch('http://localhost:3001/api/courses', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(newCourse)
+      });
+      
+      if (!response.ok) throw new Error('Failed to create course');
+      
+      await fetchCourses();
+      setShowCreateModal(false);
+      setNewCourse({
+        title: '',
+        program: 'GCSE',
+        examBoard: 'Cambridge',
+        examCode: '',
+        level: '',
+        description: '',
+        visibility: 'draft'
+      });
+    } catch (err) {
+      console.error('Failed to create course:', err);
+      alert('Failed to create course');
+    }
+  };
+
+  const handleDelete = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    
     if (deleteConfirm !== id) {
       setDeleteConfirm(id);
       setTimeout(() => setDeleteConfirm(null), 3000);
@@ -66,67 +117,37 @@ export default function AdminDashboard({ onCreateNew, onEditContent, onViewAsStu
     }
 
     try {
-      await fetch(`http://localhost:3001/api/revision-content/${id}`, {
+      const token = localStorage.getItem('authToken');
+      await fetch(`http://localhost:3001/api/courses/${id}`, {
         method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
       });
-      setContents(contents.filter((c) => c._id !== id));
+      setCourses(courses.filter((c) => c._id !== id));
       setDeleteConfirm(null);
     } catch (err) {
       console.error('Failed to delete:', err);
-      alert('Failed to delete content');
+      alert('Failed to delete course');
     }
   };
 
-  const groupContentsByTopic = (): TopicSection[] => {
-    const topicColors = [
-      { color: '#58cc02', borderColor: '#46a302', bgColor: 'bg-[#58cc02]', ringColor: 'ring-primary/10', icon: 'data_object' },
-      { color: '#1cb0f6', borderColor: '#1899d6', bgColor: 'bg-[#1cb0f6]', ringColor: 'ring-blue-100', icon: 'wifi' },
-      { color: '#ce82ff', borderColor: '#a568cc', bgColor: 'bg-[#ce82ff]', ringColor: 'ring-purple-100', icon: 'memory' },
-      { color: '#ff9600', borderColor: '#cc7800', bgColor: 'bg-[#ff9600]', ringColor: 'ring-orange-100', icon: 'code' },
-      { color: '#ff4b4b', borderColor: '#cc3c3c', bgColor: 'bg-[#ff4b4b]', ringColor: 'ring-red-100', icon: 'gavel' },
-    ];
+  const filteredCourses = selectedProgram === 'all' 
+    ? courses 
+    : courses.filter(course => course.program === selectedProgram);
 
-    const topicsMap = new Map<string, TopicSection>();
+  const programs = ['all', ...Array.from(new Set(courses.map(c => c.program)))];
 
-    contents.forEach((content) => {
-      const topic = content.metadata.topic;
-      if (!topicsMap.has(topic)) {
-        const colorIndex = topicsMap.size % topicColors.length;
-        const color = topicColors[colorIndex];
-        topicsMap.set(topic, {
-          id: topicsMap.size + 1,
-          title: topic,
-          icon: color.icon,
-          color: color.color,
-          borderColor: color.borderColor,
-          bgColor: color.bgColor,
-          ringColor: color.ringColor,
-          subtopics: [],
-          total: 0,
-        });
-      }
-
-      const section = topicsMap.get(topic)!;
-      section.subtopics.push({
-        id: content._id,
-        title: content.metadata.subtopic || 'Untitled',
-        contentId: content._id,
-        metadata: content.metadata,
-        createdAt: content.createdAt,
-      });
-      section.total = section.subtopics.length;
-    });
-
-    // Sort subtopics by creation date (newest first)
-    topicsMap.forEach(topic => {
-      topic.subtopics.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    });
-
-    return Array.from(topicsMap.values());
+  const getProgramLabel = (program: string) => {
+    const labels: Record<string, string> = {
+      'all': 'All Programs',
+      'GCSE': 'Cambridge GCSE',
+      'A-Level': 'A-Level',
+      'AP': 'Advanced Placement (AP)',
+      'IB': 'International Baccalaureate'
+    };
+    return labels[program] || program;
   };
-
-  const topics = groupContentsByTopic();
-
   return (
     <div className="min-h-screen bg-background text-text-main flex flex-col selection:bg-primary/30">
       {/* Admin Header */}
@@ -137,7 +158,7 @@ export default function AdminDashboard({ onCreateNew, onEditContent, onViewAsStu
               <div className="size-10 rounded-xl bg-primary flex items-center justify-center text-text-main shadow-sm">
                 <span className="material-symbols-outlined font-bold">admin_panel_settings</span>
               </div>
-              <span className="font-bold text-xl tracking-tight hidden sm:block">Admin Portal</span>
+              <span className="font-bold text-xl tracking-tight hidden sm:block">Course Admin</span>
             </div>
           </div>
 
@@ -150,263 +171,280 @@ export default function AdminDashboard({ onCreateNew, onEditContent, onViewAsStu
               View as Student
             </button>
             <button
-              onClick={onCreateNew}
+              onClick={() => setShowCreateModal(true)}
               className="flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-primary text-text-main text-sm font-bold shadow-btn hover:shadow-btn-hover hover:translate-y-[2px] active:translate-y-[4px] active:shadow-btn-active transition-all border border-green-400/20"
             >
               <span className="material-symbols-outlined text-[20px]">add</span>
-              <span className="hidden sm:inline">Create New</span>
+              <span className="hidden sm:inline">New Course</span>
             </button>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 md:px-8 py-8 md:py-12">
-        <div className="flex flex-col lg:flex-row gap-12">
-          <div className="flex-1 min-w-0">
-            {/* Breadcrumb */}
-            <nav className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-wide mb-6 overflow-x-auto whitespace-nowrap pb-2">
-              <span className="text-text-main">Admin Dashboard</span>
-              <span className="material-symbols-outlined text-[14px]">chevron_right</span>
-              <span className="text-text-main bg-primary-pale px-2 py-0.5 rounded text-[10px] text-green-700">
-                Content Manager
-              </span>
-            </nav>
+      <main className="flex-grow w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Page Heading */}
+        <div className="mb-10 text-center md:text-left">
+          <h1 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white mb-3 tracking-tight">
+            Course Management
+          </h1>
+          <p className="text-lg text-slate-500 dark:text-slate-400 max-w-2xl">
+            Create, edit, and manage computer science courses. Click on a course to manage its units and content.
+          </p>
+        </div>
 
-            {/* Title */}
-            <div className="mb-10">
-              <h1 className="text-3xl md:text-5xl font-bold text-text-main mb-4 tracking-tight leading-tight">
-                Revision Notes Manager
-              </h1>
-              <div className="flex flex-col md:flex-row md:items-center gap-4 text-text-muted text-lg mb-4">
-                <p className="font-medium">Create, edit, and manage all revision content.</p>
-                <span className="hidden md:inline w-1.5 h-1.5 rounded-full bg-gray-300"></span>
-                <div className="flex items-center gap-2 text-sm font-bold bg-amber-100 px-3 py-1 rounded-full w-fit">
-                  <span className="material-symbols-outlined text-[18px]">admin_panel_settings</span>
-                  <span>Admin Access</span>
-                </div>
-              </div>
+        {/* Loading State */}
+        {loading && (
+          <div className="flex items-center justify-center py-20">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
+              <p className="mt-4 text-gray-600 font-medium">Loading courses...</p>
             </div>
+          </div>
+        )}
 
-            {/* Loading State */}
-            {loading && (
-              <div className="flex items-center justify-center py-20">
-                <div className="text-center">
-                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-                  <p className="mt-4 text-gray-600 font-medium">Loading content...</p>
-                </div>
-              </div>
-            )}
+        {/* Error State */}
+        {error && !loading && (
+          <div className="text-center py-20">
+            <p className="text-red-500 text-lg font-medium">{error}</p>
+            <button
+              onClick={fetchCourses}
+              className="mt-4 px-8 py-3 bg-primary text-text-main rounded-2xl hover:translate-y-[-2px] transition-transform font-bold shadow-btn"
+            >
+              Try Again
+            </button>
+          </div>
+        )}
 
-            {/* Error State */}
-            {error && !loading && (
-              <div className="text-center py-20">
-                <p className="text-red-500 text-lg font-medium">{error}</p>
+        {/* Filter Chips */}
+        {!loading && !error && (
+          <div className="flex flex-wrap gap-3 mb-8">
+            {programs.map((program) => (
+              <button
+                key={program}
+                onClick={() => setSelectedProgram(program)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold transition-all ${
+                  selectedProgram === program
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-lg transform hover:-translate-y-0.5'
+                    : 'bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-primary hover:text-primary dark:hover:border-primary'
+                }`}
+              >
+                {getProgramLabel(program)}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Courses Grid */}
+        {!loading && !error && (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 pb-12">
+            {filteredCourses.length === 0 ? (
+              <div className="col-span-full text-center py-12">
+                <span className="material-symbols-outlined text-6xl text-slate-300 dark:text-slate-600 mb-4">school_off</span>
+                <p className="text-slate-500 dark:text-slate-400 mb-4">No courses available yet.</p>
                 <button
-                  onClick={fetchContents}
-                  className="mt-4 px-8 py-3 bg-primary text-text-main rounded-2xl hover:translate-y-[-2px] transition-transform font-bold shadow-btn"
+                  onClick={() => setShowCreateModal(true)}
+                  className="px-6 py-2.5 bg-primary text-text-main rounded-xl font-bold hover:bg-primary/90 transition-colors"
                 >
-                  Try Again
+                  Create Your First Course
                 </button>
               </div>
-            )}
-
-            {/* Topic Cards Grid */}
-            {!loading && !error && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {topics.map((topic) => (
-                  <details
-                    key={topic.id}
-                    className={`topic-card group bg-white rounded-3xl shadow-soft border-2 border-transparent hover:border-gray-100 open:ring-4 open:${topic.ringColor} transition-all`}
-                    open={topic.id === 1}
+            ) : (
+              filteredCourses.map((course) => {
+                const colorScheme = PROGRAM_COLORS[course.program] || PROGRAM_COLORS['GCSE'];
+                
+                return (
+                  <div
+                    key={course._id}
+                    className="group relative flex flex-col bg-surface-light dark:bg-surface-dark rounded-2xl p-6 border-2 border-transparent hover:border-slate-200 dark:hover:border-slate-600 shadow-soft hover:shadow-lg cursor-pointer transform hover:-translate-y-1 transition-all duration-300"
+                    onClick={() => handleSelectCourse(course._id)}
                   >
-                    <summary className="flex flex-col p-6 cursor-pointer select-none">
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex items-center gap-4">
-                          <div
-                            className={`size-14 rounded-2xl ${topic.bgColor} flex items-center justify-center text-white shadow-sm border-b-4`}
-                            style={{ borderBottomColor: topic.borderColor }}
-                          >
-                            <span className="material-symbols-outlined text-3xl">{topic.icon}</span>
-                          </div>
-                          <div>
-                            <div
-                              className="text-xs font-extrabold uppercase tracking-wider mb-1"
-                              style={{ color: topic.color }}
-                            >
-                              Section {topic.id}
-                            </div>
-                            <h2 className="text-xl font-bold text-text-main">{topic.title}</h2>
-                          </div>
-                        </div>
-                        <span className="material-symbols-outlined text-gray-300 group-hover:text-gray-400 transition-colors text-3xl expand-icon">
-                          expand_circle_down
+                    {/* Admin Actions */}
+                    <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 z-10">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          // Handle edit course
+                        }}
+                        className="p-1.5 rounded-lg bg-white dark:bg-slate-800 shadow-md hover:bg-blue-50 dark:hover:bg-blue-900/20 text-blue-600 transition-colors"
+                        title="Edit Course"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">edit</span>
+                      </button>
+                      <button
+                        onClick={(e) => handleDelete(course._id, e)}
+                        className={`p-1.5 rounded-lg shadow-md transition-colors ${
+                          deleteConfirm === course._id
+                            ? 'bg-red-500 text-white'
+                            : 'bg-white dark:bg-slate-800 hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600'
+                        }`}
+                        title={deleteConfirm === course._id ? 'Click to confirm deletion' : 'Delete Course'}
+                      >
+                        <span className="material-symbols-outlined text-[16px]">
+                          {deleteConfirm === course._id ? 'warning' : 'delete'}
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="flex justify-between items-start mb-4">
+                      <div className={`size-12 rounded-xl ${colorScheme.bg} flex items-center justify-center ${colorScheme.text} mb-2`}>
+                        <span className="material-symbols-outlined text-[28px]">{colorScheme.icon}</span>
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <span className="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold uppercase tracking-wide">
+                          {course.examCode}
+                        </span>
+                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${
+                          course.visibility === 'published'
+                            ? 'bg-primary/10 text-primary border-primary/20'
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                        }`}>
+                          {course.visibility}
+                        </span>
+                      </div>
+                    </div>
+
+                    <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2 group-hover:text-primary transition-colors">
+                      {course.title}
+                    </h3>
+
+                    <p className="text-slate-500 dark:text-slate-400 text-sm mb-4 line-clamp-2 min-h-[2.5rem]">
+                      {course.description || 'Comprehensive computer science curriculum covering essential topics and practical skills.'}
+                    </p>
+
+                    <div className="mt-auto pt-4 border-t border-slate-100 dark:border-white/5">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Content</span>
+                        <span className="text-xs font-bold text-slate-600 dark:text-slate-400">
+                          {course.units?.length || 0} units
                         </span>
                       </div>
 
-                      {/* Content Count */}
-                      <div className="mt-5 flex items-center justify-between">
-                        <div className="text-sm font-bold text-gray-600">
-                          {topic.total} {topic.total === 1 ? 'item' : 'items'}
-                        </div>
-                        <button
-                          onClick={(e) => {
-                            e.preventDefault();
-                            onCreateNew();
-                          }}
-                          className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold transition-colors"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">add</span>
-                          Add New
-                        </button>
-                      </div>
-                    </summary>
-
-                    {/* Subtopics with Admin Controls */}
-                    <div className="px-6 pb-6 pt-0 border-t border-gray-50 mt-2">
-                      <ul className="flex flex-col gap-2 mt-4">
-                        {topic.subtopics.map((subtopic) => (
-                          <li key={subtopic.id} className="group/item">
-                            <div className="flex items-center gap-2 p-3 rounded-2xl hover:bg-gray-50 transition-colors">
-                              <div className="flex-1 min-w-0">
-                                <div className="font-bold text-text-main truncate">{subtopic.title}</div>
-                                <div className="text-xs text-gray-400 mt-0.5">
-                                  {subtopic.metadata.difficulty} • {subtopic.metadata.estimatedTime} min
-                                  <span className="mx-2">•</span>
-                                  {new Date(subtopic.createdAt).toLocaleDateString()}
-                                </div>
-                              </div>
-
-                              {/* Admin Action Buttons */}
-                              <div className="flex items-center gap-1 opacity-0 group-hover/item:opacity-100 transition-opacity">
-                                <button
-                                  onClick={() => onEditContent(subtopic.contentId)}
-                                  className="p-2 rounded-lg hover:bg-blue-50 text-blue-600 transition-colors"
-                                  title="Edit"
-                                >
-                                  <span className="material-symbols-outlined text-[20px]">edit</span>
-                                </button>
-                                <button
-                                  onClick={() => window.open(`http://localhost:3000/content/${subtopic.contentId}`, '_blank')}
-                                  className="p-2 rounded-lg hover:bg-green-50 text-green-600 transition-colors"
-                                  title="Preview"
-                                >
-                                  <span className="material-symbols-outlined text-[20px]">visibility</span>
-                                </button>
-                                <button
-                                  onClick={() => handleDelete(subtopic.contentId)}
-                                  className={`p-2 rounded-lg transition-colors ${
-                                    deleteConfirm === subtopic.contentId
-                                      ? 'bg-red-500 text-white'
-                                      : 'hover:bg-red-50 text-red-600'
-                                  }`}
-                                  title={deleteConfirm === subtopic.contentId ? 'Click again to confirm' : 'Delete'}
-                                >
-                                  <span className="material-symbols-outlined text-[20px]">
-                                    {deleteConfirm === subtopic.contentId ? 'warning' : 'delete'}
-                                  </span>
-                                </button>
-                              </div>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
+                      <button className="w-full py-3 rounded-xl bg-primary text-slate-900 font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-[0_4px_0_0_#24c762] active:shadow-[0_2px_0_0_#24c762] active:translate-y-[2px]">
+                        <span className="material-symbols-outlined text-[20px]">folder_open</span>
+                        Manage Course
+                      </button>
                     </div>
-                  </details>
-                ))}
-
-                {/* Create New Card */}
-                <button
-                  onClick={onCreateNew}
-                  className="bg-primary/5 rounded-3xl border-2 border-dashed border-primary/30 hover:border-primary/50 hover:bg-primary/10 flex flex-col items-center justify-center p-8 text-center min-h-[200px] transition-all group"
-                >
-                  <div className="size-16 rounded-2xl bg-primary/20 group-hover:bg-primary/30 flex items-center justify-center mb-4 transition-colors">
-                    <span className="material-symbols-outlined text-4xl text-primary">add_circle</span>
                   </div>
-                  <h3 className="font-bold text-primary text-lg">Create New Content</h3>
-                  <p className="text-sm text-gray-500 mt-2">Add a new revision note or topic</p>
-                </button>
-              </div>
+                );
+              })
             )}
           </div>
-
-          {/* Admin Sidebar */}
-          <aside className="w-full lg:w-80 shrink-0 space-y-8">
-            {/* Quick Stats */}
-            <div className="bg-white p-6 rounded-3xl shadow-card border border-gray-100">
-              <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary text-[24px]">analytics</span>
-                Quick Stats
-              </h3>
-              <div className="grid gap-4">
-                <div className="flex items-center justify-between p-3 rounded-2xl bg-green-50">
-                  <div>
-                    <div className="text-sm text-gray-600">Total Content</div>
-                    <div className="text-2xl font-bold text-green-600">{contents.length}</div>
-                  </div>
-                  <span className="material-symbols-outlined text-3xl text-green-600">description</span>
-                </div>
-                <div className="flex items-center justify-between p-3 rounded-2xl bg-blue-50">
-                  <div>
-                    <div className="text-sm text-gray-600">Topics</div>
-                    <div className="text-2xl font-bold text-blue-600">{topics.length}</div>
-                  </div>
-                  <span className="material-symbols-outlined text-3xl text-blue-600">folder</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Admin Tools */}
-            <div className="bg-white p-6 rounded-3xl shadow-card border border-gray-100">
-              <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-                <span className="material-symbols-outlined text-gray-400 text-[24px]">build</span>
-                Admin Tools
-              </h3>
-              <div className="grid gap-3">
-                <button className="flex items-center gap-3 p-3 rounded-2xl hover:bg-gray-50 transition-colors group text-left">
-                  <div className="size-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center shadow-sm">
-                    <span className="material-symbols-outlined">download</span>
-                  </div>
-                  <div className="flex-1">
-                    <div className="font-bold text-sm text-text-main group-hover:text-purple-600 transition-colors">
-                      Export Data
-                    </div>
-                    <div className="text-xs text-gray-400">Download all content</div>
-                  </div>
-                </button>
-                <button className="flex items-center gap-3 p-3 rounded-2xl hover:bg-gray-50 transition-colors group text-left">
-                  <div className="size-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shadow-sm">
-                    <span className="material-symbols-outlined">upload</span>
-                  </div>
-                  <div className="flex-1">
-                    <div className="font-bold text-sm text-text-main group-hover:text-orange-600 transition-colors">
-                      Import Content
-                    </div>
-                    <div className="text-xs text-gray-400">Bulk upload</div>
-                  </div>
-                </button>
-              </div>
-            </div>
-
-            {/* Help Card */}
-            <div className="relative overflow-hidden p-6 rounded-3xl bg-gradient-to-br from-gray-900 to-gray-800 text-white shadow-lg">
-              <div className="relative z-10">
-                <div className="size-10 rounded-xl bg-white/20 flex items-center justify-center mb-4">
-                  <span className="material-symbols-outlined text-primary">help</span>
-                </div>
-                <h3 className="font-bold text-lg mb-1">Need Help?</h3>
-                <p className="text-sm text-gray-300 mb-4">
-                  Check out the admin documentation for tips and best practices.
-                </p>
-                <button className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm transition-colors">
-                  View Docs
-                </button>
-              </div>
-              <div className="absolute -top-10 -right-10 size-32 rounded-full bg-primary/20 blur-2xl"></div>
-            </div>
-          </aside>
-        </div>
+        )}
       </main>
+
+      {/* Create Course Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-6 border-b border-slate-200 dark:border-slate-700">
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white">Create New Course</h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Add a new computer science course</p>
+            </div>
+            
+            <form onSubmit={handleCreateCourse} className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                  Course Title <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={newCourse.title}
+                  onChange={(e) => setNewCourse({ ...newCourse, title: e.target.value })}
+                  placeholder="e.g., IGCSE Computer Science"
+                  className="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Program</label>
+                  <select
+                    value={newCourse.program}
+                    onChange={(e) => setNewCourse({ ...newCourse, program: e.target.value })}
+                    className="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  >
+                    <option value="GCSE">GCSE</option>
+                    <option value="A-Level">A-Level</option>
+                    <option value="AP">AP</option>
+                    <option value="IB">IB</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Exam Board</label>
+                  <select
+                    value={newCourse.examBoard}
+                    onChange={(e) => setNewCourse({ ...newCourse, examBoard: e.target.value })}
+                    className="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  >
+                    <option value="Cambridge">Cambridge</option>
+                    <option value="AQA">AQA</option>
+                    <option value="OCR">OCR</option>
+                    <option value="Pearson">Pearson</option>
+                    <option value="College Board">College Board</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                    Exam Code <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={newCourse.examCode}
+                    onChange={(e) => setNewCourse({ ...newCourse, examCode: e.target.value })}
+                    placeholder="e.g., 0478"
+                    className="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Level</label>
+                  <input
+                    type="text"
+                    value={newCourse.level}
+                    onChange={(e) => setNewCourse({ ...newCourse, level: e.target.value })}
+                    placeholder="e.g., IGCSE"
+                    className="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Description</label>
+                <textarea
+                  value={newCourse.description}
+                  onChange={(e) => setNewCourse({ ...newCourse, description: e.target.value })}
+                  placeholder="Brief description of the course..."
+                  rows={3}
+                  className="w-full px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  className="flex-1 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
+                >
+                  Create Course
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
