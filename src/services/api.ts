@@ -68,6 +68,14 @@ export const courseAPI = {
 
 // Unit API
 export const unitAPI = {
+  async getById(courseId: string, unitId: string) {
+    const response = await fetch(`${API_BASE_URL}/courses/${courseId}/units/${unitId}`, {
+      headers: authHeaders(),
+    });
+    if (!response.ok) throw new Error('Failed to fetch unit');
+    return response.json();
+  },
+
   async create(courseId: string, data: any) {
     const response = await fetch(`${API_BASE_URL}/courses/${courseId}/units`, {
       method: 'POST',

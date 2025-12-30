@@ -10,6 +10,7 @@ interface TreeNode {
   children?: TreeNode[];
   expanded?: boolean;
   parentId?: string;
+  parentUnitId?: string;
 }
 
 export default function CourseStructure() {
@@ -32,6 +33,15 @@ export default function CourseStructure() {
     status: 'draft' as 'published' | 'draft',
     description: ''
   });
+  const [editedNode, setEditedNode] = useState<{
+    title: string;
+    status: 'published' | 'draft';
+    description: string;
+  } | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [subsectionContent, setSubsectionContent] = useState<any>(null);
+  const [loadingContent, setLoadingContent] = useState(false);
 
   useEffect(() => {
     if (courseId) {
@@ -46,7 +56,7 @@ export default function CourseStructure() {
       const courseData = response.data || response;
       setCourse(courseData);
       
-      // Transform units into tree structure
+      // Transform units into tree structure with 3 levels: unit > section > subsection
       const units: TreeNode[] = (courseData.units || []).map((unit: any) => ({
         _id: unit._id,
         title: unit.title,
@@ -59,7 +69,17 @@ export default function CourseStructure() {
           type: 'section',
           status: section.status || 'empty',
           expanded: false,
-          children: []
+          parentUnitId: unit._id,
+          children: (section.subsections || []).map((subsection: any) => ({
+            _id: subsection._id,
+            title: subsection.title,
+            type: 'subsection',
+            status: subsection.status || 'draft',
+            expanded: false,
+            parentUnitId: unit._id,
+            parentId: section._id,
+            children: []
+          }))
         }))
       }));
       
@@ -180,6 +200,166 @@ export default function CourseStructure() {
     setNewSectionData({ title: '', status: 'draft', description: '' });
   };
 
+  const handleCreateSubsection = (sectionId: string) => {
+    // Navigate to section editor with parent section information
+    navigate(`/admin/courses/${courseId}/sections/${sectionId}/subsections/new`);
+  };
+
+  const handleSelectNode = async (node: TreeNode) => {
+    setSelectedNode(node);
+    setEditedNode({
+      title: node.title,
+      status: node.status,
+      description: ''
+    });
+    setIsEditing(false);
+    
+    // Fetch subsection content if it's a subsection
+    if (node.type === 'subsection' && courseId) {
+      setLoadingContent(true);
+      try {
+        // Fetch the full course to get subsection details
+        const response = await courseAPI.getById(courseId);
+        const courseData = response.data || response;
+        
+        // Find the subsection in the nested structure
+        let foundSubsection = null;
+        for (const unit of courseData.units || []) {
+          for (const section of unit.sections || []) {
+            const subsection = (section.subsections || []).find((s: any) => s._id === node._id);
+            if (subsection) {
+              foundSubsection = subsection;
+              break;
+            }
+          }
+          if (foundSubsection) break;
+        }
+        
+        setSubsectionContent(foundSubsection);
+      } catch (error) {
+        console.error('Error fetching subsection content:', error);
+      } finally {
+        setLoadingContent(false);
+      }
+    } else {
+      setSubsectionContent(null);
+    }
+  };
+
+  const handleStartEdit = () => {
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    if (selectedNode) {
+      setEditedNode({
+        title: selectedNode.title,
+        status: selectedNode.status,
+        description: ''
+      });
+    }
+    setIsEditing(false);
+  };
+
+  const handleSaveNodeChanges = async () => {
+    if (!selectedNode || !editedNode || !courseId) return;
+
+    if (!editedNode.title.trim()) {
+      alert('Please enter a title');
+      return;
+    }
+
+    try {
+      setIsSaving(true);
+      
+      const updateData = {
+        title: editedNode.title,
+        status: editedNode.status,
+        description: editedNode.description
+      };
+
+      // Use different API endpoints based on node type
+      if (selectedNode.type === 'unit') {
+        // Update unit
+        await unitAPI.update(courseId, selectedNode._id, updateData);
+      } else if (selectedNode.type === 'section' && selectedNode.parentUnitId) {
+        // Update section
+        const response = await fetch(`http://localhost:3001/api/courses/${courseId}/units/${selectedNode.parentUnitId}/sections/${selectedNode._id}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+          },
+          body: JSON.stringify(updateData)
+        });
+        if (!response.ok) throw new Error('Failed to update section');
+      } else if (selectedNode.type === 'subsection') {
+        // Update subsection
+        const response = await fetch(`http://localhost:3001/api/courses/${courseId}/subsections/${selectedNode._id}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+          },
+          body: JSON.stringify(updateData)
+        });
+        if (!response.ok) throw new Error('Failed to update subsection');
+      }
+
+      // Refresh course structure
+      await fetchCourseStructure();
+      
+      setIsEditing(false);
+      alert('Changes saved successfully!');
+    } catch (error) {
+      console.error('Error saving changes:', error);
+      alert('Failed to save changes');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDeleteNode = async () => {
+    if (!selectedNode || !courseId) return;
+
+    const nodeType = selectedNode.type === 'unit' ? 'unit' : selectedNode.type === 'section' ? 'sub-unit' : 'sub-sub-unit';
+    
+    if (!confirm(`Are you sure you want to delete this ${nodeType}? This action cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      // Use different API endpoints based on node type
+      if (selectedNode.type === 'unit') {
+        await unitAPI.delete(courseId, selectedNode._id);
+      } else if (selectedNode.type === 'section' && selectedNode.parentUnitId) {
+        const response = await fetch(`http://localhost:3001/api/courses/${courseId}/units/${selectedNode.parentUnitId}/sections/${selectedNode._id}`, {
+          method: 'DELETE',
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+          }
+        });
+        if (!response.ok) throw new Error('Failed to delete section');
+      } else if (selectedNode.type === 'subsection') {
+        const response = await fetch(`http://localhost:3001/api/courses/${courseId}/subsections/${selectedNode._id}`, {
+          method: 'DELETE',
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+          }
+        });
+        if (!response.ok) throw new Error('Failed to delete subsection');
+      }
+      
+      await fetchCourseStructure();
+      setSelectedNode(null);
+      setEditedNode(null);
+      alert(`${nodeType} deleted successfully!`);
+    } catch (error) {
+      console.error('Error deleting node:', error);
+      alert('Failed to delete');
+    }
+  };
+
   const renderTreeNode = (node: TreeNode, level: number = 0) => {
     const hasChildren = node.children && node.children.length > 0;
     const isSelected = selectedNode?._id === node._id;
@@ -188,7 +368,7 @@ export default function CourseStructure() {
     return (
       <div key={node._id} className="mb-2">
         <div
-          onClick={() => setSelectedNode(node)}
+          onClick={() => handleSelectNode(node)}
           className={`flex items-center gap-2 p-2 cursor-pointer group transition-all ${
             isSelected
               ? 'bg-primary/10 border-l-4 border-primary shadow-sm'
@@ -271,6 +451,7 @@ export default function CourseStructure() {
             )}
             {node.type === 'section' && (
               <button 
+                onClick={() => handleCreateSubsection(node._id)}
                 className="w-full text-left py-2 px-2 hover:bg-slate-50 flex items-center gap-1 text-xs text-primary font-medium transition-colors"
                 style={{ paddingLeft: `${(level + 1) * 24 + 8}px` }}
               >
@@ -310,6 +491,7 @@ export default function CourseStructure() {
         )}
         {!hasChildren && node.type === 'section' && (
           <button 
+            onClick={() => handleCreateSubsection(node._id)}
             className="w-full text-left py-2 px-2 hover:bg-slate-50 flex items-center gap-1 text-xs text-primary font-medium transition-colors"
             style={{ paddingLeft: `${(level + 1) * 24 + 8}px` }}
           >
@@ -643,17 +825,69 @@ export default function CourseStructure() {
                     <span className="text-slate-800 font-medium">{selectedNode.title}</span>
                   </div>
                   <h1 className="text-3xl font-display font-bold text-slate-900">
-                    Edit {selectedNode.type === 'unit' ? 'Unit' : 'Section'}
+                    Edit {selectedNode.type === 'unit' ? 'Unit' : selectedNode.type === 'section' ? 'Sub-unit' : 'Sub-sub-unit'}
                   </h1>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-xs text-slate-400 font-medium flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[16px]">cloud_done</span> Saved just now
-                  </span>
-                  <div className="h-6 w-px bg-slate-200 mx-2"></div>
-                  <button className="text-red-500 hover:bg-red-50 p-2 rounded-lg transition-colors" title="Delete Node">
-                    <span className="material-symbols-outlined">delete</span>
-                  </button>
+                  {!isEditing ? (
+                    <>
+                      {selectedNode.type === 'subsection' && (
+                        <>
+                          <button
+                            onClick={() => navigate(`/admin/courses/${courseId}/subsections/${selectedNode._id}/edit`)}
+                            className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary-dark text-white font-semibold rounded-lg transition-colors"
+                          >
+                            <span className="material-symbols-outlined text-[18px]">edit_note</span>
+                            Edit Content
+                          </button>
+                          <div className="h-6 w-px bg-slate-200"></div>
+                        </>
+                      )}
+                      <button
+                        onClick={handleStartEdit}
+                        className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-[18px]">edit</span>
+                        Edit {selectedNode.type === 'subsection' ? 'Info' : ''}
+                      </button>
+                      <div className="h-6 w-px bg-slate-200"></div>
+                      <button 
+                        onClick={handleDeleteNode}
+                        className="text-red-500 hover:bg-red-50 p-2 rounded-lg transition-colors" 
+                        title="Delete Node"
+                      >
+                        <span className="material-symbols-outlined">delete</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        onClick={handleCancelEdit}
+                        disabled={isSaving}
+                        className="flex items-center gap-2 px-4 py-2 border border-slate-300 text-slate-700 font-semibold rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-50"
+                      >
+                        <span className="material-symbols-outlined text-[18px]">close</span>
+                        Cancel
+                      </button>
+                      <button
+                        onClick={handleSaveNodeChanges}
+                        disabled={isSaving}
+                        className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary-dark text-white font-semibold rounded-lg transition-colors disabled:opacity-50"
+                      >
+                        {isSaving ? (
+                          <>
+                            <span className="material-symbols-outlined text-[18px] animate-spin">refresh</span>
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <span className="material-symbols-outlined text-[18px]">save</span>
+                            Save Changes
+                          </>
+                        )}
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -664,10 +898,11 @@ export default function CourseStructure() {
                     <div className="col-span-2">
                       <label className="block text-sm font-bold text-slate-700 mb-2">Node Title</label>
                       <input
-                        className="w-full px-4 py-3 rounded-lg border-slate-200 focus:border-primary focus:ring-primary font-display text-lg font-medium text-slate-900 placeholder:text-slate-400"
+                        className="w-full px-4 py-3 rounded-lg border-slate-200 focus:border-primary focus:ring-primary font-display text-lg font-medium text-slate-900 placeholder:text-slate-400 disabled:bg-gray-50 disabled:cursor-not-allowed"
                         type="text"
-                        value={selectedNode.title}
-                        readOnly
+                        value={editedNode?.title || selectedNode.title}
+                        onChange={(e) => setEditedNode(prev => prev ? { ...prev, title: e.target.value } : null)}
+                        disabled={!isEditing}
                       />
                     </div>
                     <div>
@@ -685,10 +920,14 @@ export default function CourseStructure() {
                   <div className="grid grid-cols-2 gap-6">
                     <div>
                       <label className="block text-sm font-bold text-slate-700 mb-2">Status</label>
-                      <select className="w-full px-4 py-2.5 rounded-lg border-slate-200 focus:border-primary focus:ring-primary text-sm text-slate-700">
-                        <option value="draft" selected={selectedNode.status === 'draft'}>Draft</option>
-                        <option value="published" selected={selectedNode.status === 'published'}>Published</option>
-                        <option value="archived">Archived</option>
+                      <select 
+                        className="w-full px-4 py-2.5 rounded-lg border-slate-200 focus:border-primary focus:ring-primary text-sm text-slate-700 disabled:bg-gray-50 disabled:cursor-not-allowed"
+                        value={editedNode?.status || selectedNode.status}
+                        onChange={(e) => setEditedNode(prev => prev ? { ...prev, status: e.target.value as 'published' | 'draft' } : null)}
+                        disabled={!isEditing}
+                      >
+                        <option value="draft">Draft</option>
+                        <option value="published">Published</option>
                       </select>
                     </div>
                     <div>
@@ -704,13 +943,76 @@ export default function CourseStructure() {
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-2">Internal Description (Optional)</label>
                     <textarea
-                      className="w-full px-4 py-3 rounded-lg border-slate-200 focus:border-primary focus:ring-primary text-sm text-slate-700 placeholder:text-slate-400"
+                      className="w-full px-4 py-3 rounded-lg border-slate-200 focus:border-primary focus:ring-primary text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-gray-50 disabled:cursor-not-allowed"
                       placeholder="Notes for other editors..."
                       rows={3}
+                      value={editedNode?.description || ''}
+                      onChange={(e) => setEditedNode(prev => prev ? { ...prev, description: e.target.value } : null)}
+                      disabled={!isEditing}
                     />
                   </div>
                 </form>
               </div>
+
+              {/* Content Preview for Subsections */}
+              {selectedNode.type === 'subsection' && (
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-display font-bold text-slate-900">Content Preview</h3>
+                    <button
+                      onClick={() => navigate(`/admin/courses/${courseId}/subsections/${selectedNode._id}/edit`)}
+                      className="flex items-center gap-2 px-3 py-1.5 text-sm bg-primary/10 hover:bg-primary/20 text-primary font-semibold rounded-lg transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">open_in_new</span>
+                      Open in Editor
+                    </button>
+                  </div>
+                  
+                  {loadingContent ? (
+                    <div className="bg-white rounded-xl border border-slate-100 p-8 flex items-center justify-center">
+                      <div className="flex flex-col items-center gap-3">
+                        <div className="w-8 h-8 border-3 border-primary/30 border-t-primary rounded-full animate-spin"></div>
+                        <p className="text-sm text-slate-500">Loading content...</p>
+                      </div>
+                    </div>
+                  ) : subsectionContent && subsectionContent.blocks && subsectionContent.blocks.length > 0 ? (
+                    <div className="bg-white rounded-xl border border-slate-100 p-6 space-y-4">
+                      {subsectionContent.blocks.slice(0, 5).map((block: any, index: number) => (
+                        <div key={index} className="border-b border-slate-100 pb-3 last:border-0">
+                          {block.type === 'heading' && (
+                            <h4 className="text-lg font-bold text-slate-900">{block.content}</h4>
+                          )}
+                          {block.type === 'text' && (
+                            <p className="text-slate-700 text-sm">{block.content.substring(0, 150)}{block.content.length > 150 ? '...' : ''}</p>
+                          )}
+                          {block.type === 'code' && (
+                            <div className="bg-slate-900 text-white p-3 rounded text-xs font-mono">
+                              <div className="text-slate-400 mb-1">{block.language}</div>
+                              <pre>{block.content.substring(0, 100)}{block.content.length > 100 ? '...' : ''}</pre>
+                            </div>
+                          )}
+                          {block.type === 'callout' && (
+                            <div className="bg-blue-50 border-l-4 border-blue-400 p-3 rounded">
+                              <p className="text-sm text-blue-900">{block.content.substring(0, 100)}{block.content.length > 100 ? '...' : ''}</p>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                      {subsectionContent.blocks.length > 5 && (
+                        <p className="text-sm text-slate-500 italic text-center pt-2">
+                          +{subsectionContent.blocks.length - 5} more blocks
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="bg-slate-50 rounded-xl border-2 border-dashed border-slate-200 p-8 text-center">
+                      <span className="material-symbols-outlined text-slate-300 text-5xl mb-3">article</span>
+                      <p className="text-slate-500 font-medium">No content yet</p>
+                      <p className="text-sm text-slate-400 mt-1">Click "Edit Content" to add content blocks</p>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div>
                 <h3 className="text-lg font-display font-bold text-slate-900 mb-4">Content Attachments</h3>

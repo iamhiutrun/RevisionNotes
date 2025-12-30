@@ -191,7 +191,7 @@ router.delete('/:id', verifyToken, async (req, res) => {
 // POST add unit or section to course (unified endpoint)
 router.post('/:courseId/units', verifyToken, async (req, res) => {
   try {
-    const { title, status, description, parentId } = req.body;
+    const { title, status, description, parentId, blocks, learningObjectives } = req.body;
     
     if (!title) {
       return res.status(400).json({ message: 'Title is required' });
@@ -203,30 +203,62 @@ router.post('/:courseId/units', verifyToken, async (req, res) => {
       return res.status(404).json({ message: 'Course not found' });
     }
     
-    // If parentId is provided, create a section under that unit
+    // If parentId is provided, create a section or subsection under the parent
     if (parentId) {
-      const unit = course.units.id(parentId);
+      // First, try to find the parent as a unit
+      let unit = course.units.id(parentId);
       
-      if (!unit) {
-        return res.status(404).json({ message: 'Parent unit not found' });
+      if (unit) {
+        // Parent is a unit, create a section
+        const newSection = {
+          number: `${unit.sections.length + 1}`,
+          title,
+          status: status || 'draft',
+          blocks: blocks || [],
+          learningObjectives: learningObjectives || [],
+          difficulty: 'beginner',
+          estimatedTime: 15,
+          tags: [],
+          order: unit.sections.length,
+          subsections: [],
+        };
+        
+        unit.sections.push(newSection);
+        await course.save();
+        
+        return res.status(201).json({ success: true, data: course });
       }
       
-      const newSection = {
-        number: `${unit.sections.length + 1}`,
-        title,
-        status: status || 'draft',
-        blocks: [],
-        learningObjectives: [],
-        difficulty: 'beginner',
-        estimatedTime: 15,
-        tags: [],
-        order: unit.sections.length,
-      };
+      // Parent is not a unit, try to find it as a section
+      for (const unit of course.units) {
+        const section = unit.sections.id(parentId);
+        if (section) {
+          // Parent is a section, create a subsection
+          const newSubsection = {
+            number: `${section.subsections ? section.subsections.length + 1 : 1}`,
+            title,
+            status: status || 'draft',
+            blocks: blocks || [],
+            learningObjectives: learningObjectives || [],
+            difficulty: 'beginner',
+            estimatedTime: 15,
+            tags: [],
+            order: section.subsections ? section.subsections.length : 0,
+          };
+          
+          if (!section.subsections) {
+            section.subsections = [];
+          }
+          
+          section.subsections.push(newSubsection);
+          await course.save();
+          
+          return res.status(201).json({ success: true, data: course });
+        }
+      }
       
-      unit.sections.push(newSection);
-      await course.save();
-      
-      res.status(201).json({ success: true, data: course });
+      // Parent not found
+      return res.status(404).json({ message: 'Parent unit or section not found' });
     } else {
       // Create a new unit
       const newUnit = {
@@ -244,7 +276,7 @@ router.post('/:courseId/units', verifyToken, async (req, res) => {
       res.status(201).json({ success: true, data: course });
     }
   } catch (error) {
-    console.error('Error creating unit/section:', error);
+    console.error('Error creating unit/section/subsection:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 });
@@ -444,6 +476,97 @@ router.delete('/:courseId/units/:unitId/sections/:sectionId', verifyToken, async
     res.json({ success: true, message: 'Section deleted successfully', data: course });
   } catch (error) {
     console.error('Error deleting section:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// ===== SUBSECTION ROUTES =====
+
+// PUT update subsection
+router.put('/:courseId/subsections/:subsectionId', verifyToken, async (req, res) => {
+  try {
+    const { title, status, description, blocks, learningObjectives, difficulty, estimatedTime, tags } = req.body;
+    
+    const course = await Course.findById(req.params.courseId);
+    
+    if (!course) {
+      return res.status(404).json({ message: 'Course not found' });
+    }
+    
+    // Find the subsection in the nested structure
+    let subsection = null;
+    let parentSection = null;
+    let parentUnit = null;
+    
+    for (const unit of course.units) {
+      for (const section of unit.sections || []) {
+        const found = (section.subsections || []).find(sub => sub._id.toString() === req.params.subsectionId);
+        if (found) {
+          subsection = found;
+          parentSection = section;
+          parentUnit = unit;
+          break;
+        }
+      }
+      if (subsection) break;
+    }
+    
+    if (!subsection) {
+      return res.status(404).json({ message: 'Subsection not found' });
+    }
+    
+    if (title) subsection.title = title;
+    if (status) subsection.status = status;
+    if (blocks) subsection.blocks = blocks;
+    if (learningObjectives) subsection.learningObjectives = learningObjectives;
+    if (difficulty) subsection.difficulty = difficulty;
+    if (estimatedTime !== undefined) subsection.estimatedTime = estimatedTime;
+    if (tags) subsection.tags = tags;
+    
+    await course.save();
+    
+    res.json({ success: true, data: course });
+  } catch (error) {
+    console.error('Error updating subsection:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// DELETE subsection
+router.delete('/:courseId/subsections/:subsectionId', verifyToken, async (req, res) => {
+  try {
+    const course = await Course.findById(req.params.courseId);
+    
+    if (!course) {
+      return res.status(404).json({ message: 'Course not found' });
+    }
+    
+    // Find and delete the subsection in the nested structure
+    let found = false;
+    
+    for (const unit of course.units) {
+      for (const section of unit.sections || []) {
+        const subsectionIndex = (section.subsections || []).findIndex(
+          sub => sub._id.toString() === req.params.subsectionId
+        );
+        if (subsectionIndex !== -1) {
+          section.subsections.splice(subsectionIndex, 1);
+          found = true;
+          break;
+        }
+      }
+      if (found) break;
+    }
+    
+    if (!found) {
+      return res.status(404).json({ message: 'Subsection not found' });
+    }
+    
+    await course.save();
+    
+    res.json({ success: true, message: 'Subsection deleted successfully', data: course });
+  } catch (error) {
+    console.error('Error deleting subsection:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 });

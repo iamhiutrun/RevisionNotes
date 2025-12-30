@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useParams, useNavigate } from 'react-router-dom';
+import { unitAPI } from '../../services/api';
 
 interface ContentBlock {
   id: string;
@@ -12,41 +13,50 @@ interface ContentBlock {
 
 export default function SectionEditor() {
   const { courseId, unitId, sectionId } = useParams();
-  const [sectionTitle, setSectionTitle] = useState('Introduction to Arrays');
-  const [learningObjectives, setLearningObjectives] = useState<string[]>([
-    'Understand what arrays are and why they are used',
-    'Learn how to declare and initialize arrays in Python and Java',
-    'Practice accessing and modifying array elements',
-  ]);
+  const navigate = useNavigate();
+  const isNewSubsection = window.location.pathname.includes('/subsections/new');
+  const parentSectionId = isNewSubsection ? sectionId : null;
   
-  const [blocks, setBlocks] = useState<ContentBlock[]>([
-    {
-      id: '1',
-      type: 'heading',
-      content: 'What is an Array?',
-    },
-    {
-      id: '2',
-      type: 'text',
-      content: 'An array is a data structure that stores a collection of elements of the same type in contiguous memory locations. Think of it like a row of boxes, each containing a value.',
-    },
-    {
-      id: '3',
-      type: 'callout',
-      content: 'Arrays have a fixed size that must be specified when they are created. Once created, the size cannot be changed.',
-      calloutType: 'definition',
-    },
-    {
-      id: '4',
-      type: 'code',
-      content: `# Python array declaration
+  const [sectionTitle, setSectionTitle] = useState(isNewSubsection ? '' : 'Introduction to Arrays');
+  const [sectionStatus, setSectionStatus] = useState<'draft' | 'published'>('draft');
+  const [learningObjectives, setLearningObjectives] = useState<string[]>(
+    isNewSubsection ? [] : [
+      'Understand what arrays are and why they are used',
+      'Learn how to declare and initialize arrays in Python and Java',
+      'Practice accessing and modifying array elements',
+    ]
+  );
+  
+  const [blocks, setBlocks] = useState<ContentBlock[]>(
+    isNewSubsection ? [] : [
+      {
+        id: '1',
+        type: 'heading',
+        content: 'What is an Array?',
+      },
+      {
+        id: '2',
+        type: 'text',
+        content: 'An array is a data structure that stores a collection of elements of the same type in contiguous memory locations. Think of it like a row of boxes, each containing a value.',
+      },
+      {
+        id: '3',
+        type: 'callout',
+        content: 'Arrays have a fixed size that must be specified when they are created. Once created, the size cannot be changed.',
+        calloutType: 'definition',
+      },
+      {
+        id: '4',
+        type: 'code',
+        content: `# Python array declaration
 numbers = [1, 2, 3, 4, 5]
 
 # Java array declaration
 int[] numbers = {1, 2, 3, 4, 5};`,
-      language: 'python',
-    },
-  ]);
+        language: 'python',
+      },
+    ]
+  );
 
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(blocks[0]?.id || null);
 
@@ -88,9 +98,40 @@ int[] numbers = {1, 2, 3, 4, 5};`,
   const selectedBlock = blocks.find(b => b.id === selectedBlockId);
 
   const handleSave = async () => {
-    // TODO: API call to save section
-    console.log('Saving section...', { sectionTitle, learningObjectives, blocks });
-    alert('Section saved successfully!');
+    if (isNewSubsection) {
+      if (!sectionTitle.trim()) {
+        alert('Please enter a title for the sub-sub-unit');
+        return;
+      }
+      
+      try {
+        // Create new subsection (sub-sub-unit)
+        await unitAPI.create(courseId!, {
+          title: sectionTitle,
+          status: sectionStatus,
+          parentId: parentSectionId,
+          blocks: blocks,
+          learningObjectives: learningObjectives
+        });
+        
+        alert('Sub-sub-unit created successfully!');
+        // Navigate back to course structure
+        navigate(`/admin/courses/${courseId}/structure`);
+      } catch (error) {
+        console.error('Error creating sub-sub-unit:', error);
+        alert('Failed to create sub-sub-unit');
+      }
+    } else {
+      // TODO: API call to update existing section
+      console.log('Saving section...', { sectionTitle, learningObjectives, blocks });
+      alert('Section saved successfully!');
+    }
+  };
+
+  const handleCancel = () => {
+    if (isNewSubsection) {
+      navigate(`/admin/courses/${courseId}/structure`);
+    }
   };
 
   return (
@@ -101,11 +142,17 @@ int[] numbers = {1, 2, 3, 4, 5};`,
           <nav className="flex items-center text-xs text-slate-500 mb-4 gap-1">
             <Link to="/admin/courses" className="hover:text-primary">Courses</Link>
             <span>/</span>
-            <Link to={`/admin/courses/${courseId}/units`} className="hover:text-primary">Units</Link>
-            <span>/</span>
-            <Link to={`/admin/courses/${courseId}/units/${unitId}/sections`} className="hover:text-primary">Sections</Link>
+            <Link to={`/admin/courses/${courseId}/structure`} className="hover:text-primary">Course Structure</Link>
+            {isNewSubsection && (
+              <>
+                <span>/</span>
+                <span className="text-slate-900 font-medium">New Sub-sub-unit</span>
+              </>
+            )}
           </nav>
-          <h2 className="text-lg font-bold text-slate-900">Content Structure</h2>
+          <h2 className="text-lg font-bold text-slate-900">
+            {isNewSubsection ? 'Create Sub-sub-unit' : 'Content Structure'}
+          </h2>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4">
@@ -202,24 +249,68 @@ int[] numbers = {1, 2, 3, 4, 5};`,
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Top Bar */}
         <div className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6">
-          <h1 className="text-xl font-bold text-slate-900">Section Editor</h1>
+          <h1 className="text-xl font-bold text-slate-900">
+            {isNewSubsection ? 'New Sub-sub-unit' : 'Section Editor'}
+          </h1>
           <div className="flex items-center gap-3">
-            <button className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">
-              Preview
-            </button>
+            {isNewSubsection && (
+              <button 
+                onClick={handleCancel}
+                className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors"
+              >
+                Cancel
+              </button>
+            )}
+            {!isNewSubsection && (
+              <button className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">
+                Preview
+              </button>
+            )}
             <button
               onClick={handleSave}
               className="px-4 py-2 bg-primary hover:bg-blue-600 text-white text-sm font-medium rounded-lg transition-colors shadow-sm flex items-center gap-2"
             >
               <span className="material-symbols-outlined text-[18px]">save</span>
-              Save Section
+              {isNewSubsection ? 'Create Sub-sub-unit' : 'Save Section'}
             </button>
           </div>
         </div>
 
         {/* Editor Content */}
         <div className="flex-1 overflow-y-auto p-8">
-          <div className="max-w-4xl mx-auto">
+          <div className="max-w-4xl mx-auto space-y-6">
+            {/* Metadata Section - Only show for new subsections */}
+            {isNewSubsection && (
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+                <h3 className="font-semibold text-slate-900 mb-4">Sub-sub-unit Details</h3>
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-2">
+                      Title <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={sectionTitle}
+                      onChange={(e) => setSectionTitle(e.target.value)}
+                      placeholder="e.g., Binary Number Systems"
+                      className="w-full px-4 py-2.5 rounded-lg border-slate-200 focus:border-primary focus:ring-primary text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-2">Status</label>
+                    <select 
+                      value={sectionStatus}
+                      onChange={(e) => setSectionStatus(e.target.value as 'draft' | 'published')}
+                      className="w-full px-4 py-2.5 rounded-lg border-slate-200 focus:border-primary focus:ring-primary text-sm text-slate-700"
+                    >
+                      <option value="draft">Draft</option>
+                      <option value="published">Published</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            )}
+            
             {selectedBlock ? (
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
                 {/* Block Header */}

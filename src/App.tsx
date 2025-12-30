@@ -26,10 +26,16 @@ function App() {
         <Route path="/admin/courses" element={<ProtectedRoute><AdminLayout><CourseManagement /></AdminLayout></ProtectedRoute>} />
         <Route path="/admin/courses/new" element={<ProtectedRoute><AdminLayout><CourseForm /></AdminLayout></ProtectedRoute>} />
         <Route path="/admin/courses/:courseId" element={<ProtectedRoute><CourseStructure /></ProtectedRoute>} />
+        <Route path="/admin/courses/:courseId/structure" element={<ProtectedRoute><CourseStructure /></ProtectedRoute>} />
         <Route path="/admin/courses/:courseId/edit" element={<ProtectedRoute><AdminLayout><CourseForm /></AdminLayout></ProtectedRoute>} />
         <Route path="/admin/courses/:courseId/units" element={<ProtectedRoute><AdminLayout><UnitManagement /></AdminLayout></ProtectedRoute>} />
         <Route path="/admin/courses/:courseId/units/:unitId/sections" element={<ProtectedRoute><AdminLayout><SectionManagement /></AdminLayout></ProtectedRoute>} />
-          <Route path="/admin/courses/:courseId/units/:unitId/sections/:sectionId/edit" element={<ProtectedRoute><SectionEditor /></ProtectedRoute>} />          <Route path="/admin/courses/:courseId/units/:unitId/sections/:sectionId/flashcards" element={<ProtectedRoute><AdminLayout><FlashcardManagement /></AdminLayout></ProtectedRoute>} />
+          <Route path="/admin/courses/:courseId/units/:unitId/sections/:sectionId/edit" element={<ProtectedRoute><SectionEditor /></ProtectedRoute>} />
+          {/* New route for creating subsections (sub-sub-units) */}
+          <Route path="/admin/courses/:courseId/sections/:sectionId/subsections/new" element={<ProtectedRoute><LegacyRevisionEditor /></ProtectedRoute>} />
+          {/* Route for editing existing subsections */}
+          <Route path="/admin/courses/:courseId/subsections/:subsectionId/edit" element={<ProtectedRoute><LegacyRevisionEditor /></ProtectedRoute>} />
+          <Route path="/admin/courses/:courseId/units/:unitId/sections/:sectionId/flashcards" element={<ProtectedRoute><AdminLayout><FlashcardManagement /></AdminLayout></ProtectedRoute>} />
           <Route path="/admin/courses/:courseId/units/:unitId/sections/:sectionId/questions" element={<ProtectedRoute><AdminLayout><QuestionManagement /></AdminLayout></ProtectedRoute>} />
         
         {/* Legacy Revision Editor Route */}

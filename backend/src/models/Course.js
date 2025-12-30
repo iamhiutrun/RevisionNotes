@@ -25,6 +25,39 @@ const contentBlockSchema = new mongoose.Schema({
   },
 }, { _id: true });
 
+// Subsection schema (nested within sections)
+const subsectionSchema = new mongoose.Schema({
+  number: {
+    type: String,
+    required: true,
+  },
+  title: {
+    type: String,
+    required: true,
+  },
+  status: {
+    type: String,
+    enum: ['draft', 'published', 'archived'],
+    default: 'draft',
+  },
+  blocks: [contentBlockSchema],
+  learningObjectives: [String],
+  difficulty: {
+    type: String,
+    enum: ['beginner', 'intermediate', 'advanced'],
+    default: 'beginner',
+  },
+  estimatedTime: {
+    type: Number,
+    default: 15,
+  },
+  tags: [String],
+  order: {
+    type: Number,
+    required: true,
+  },
+}, { timestamps: true });
+
 const sectionSchema = new mongoose.Schema({
   number: {
     type: String,
@@ -41,6 +74,7 @@ const sectionSchema = new mongoose.Schema({
   },
   blocks: [contentBlockSchema],
   learningObjectives: [String],
+  subsections: [subsectionSchema],
   difficulty: {
     type: String,
     enum: ['beginner', 'intermediate', 'advanced'],

@@ -7,9 +7,10 @@ interface SearchableSelectProps {
   options: string[];
   onChange: (value: string) => void;
   placeholder?: string;
+  disabled?: boolean;
 }
 
-function SearchableSelect({ label, value, options, onChange, placeholder }: SearchableSelectProps) {
+function SearchableSelect({ label, value, options, onChange, placeholder, disabled }: SearchableSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [localOptions, setLocalOptions] = useState<string[]>(options);
@@ -62,19 +63,22 @@ function SearchableSelect({ label, value, options, onChange, placeholder }: Sear
         <input
           ref={inputRef}
           type="text"
-          className="admin-input pr-8"
+          className={`admin-input pr-8 ${disabled ? 'bg-gray-100 cursor-not-allowed' : ''}`}
           value={isOpen ? search : value}
           onChange={(e) => {
+            if (disabled) return;
             setSearch(e.target.value);
             if (!isOpen) setIsOpen(true);
           }}
-          onFocus={() => setIsOpen(true)}
+          onFocus={() => !disabled && setIsOpen(true)}
           placeholder={placeholder || `Select or type ${label.toLowerCase()}...`}
+          disabled={disabled}
         />
         <button
           type="button"
-          onClick={() => setIsOpen(!isOpen)}
+          onClick={() => !disabled && setIsOpen(!isOpen)}
           className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+          disabled={disabled}
         >
           <span className="material-symbols-outlined text-[20px]">
             {isOpen ? 'expand_less' : 'expand_more'}
@@ -129,15 +133,16 @@ function SearchableSelect({ label, value, options, onChange, placeholder }: Sear
 interface RevisionMetadataFormProps {
   metadata: Metadata;
   onChange: (updates: Partial<Metadata>) => void;
+  isSubsection?: boolean;
 }
 
-export default function RevisionMetadataForm({ metadata, onChange }: RevisionMetadataFormProps) {
+export default function RevisionMetadataForm({ metadata, onChange, isSubsection }: RevisionMetadataFormProps) {
   return (
     <div className="bg-white dark:bg-surface-dark p-4 md:p-6 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
       <div className="flex items-center gap-2 mb-4">
         <span className="material-symbols-outlined text-gray-400">tune</span>
         <h3 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider">
-          Metadata
+          {isSubsection ? 'Subsection Metadata' : 'Metadata'}
         </h3>
       </div>
 
@@ -197,6 +202,7 @@ export default function RevisionMetadataForm({ metadata, onChange }: RevisionMet
           ]}
           onChange={(value) => onChange({ topic: value })}
           placeholder="Select or create new topic..."
+          disabled={isSubsection}
         />
         <SearchableSelect
           label="Subtopic (Section)"
@@ -211,8 +217,24 @@ export default function RevisionMetadataForm({ metadata, onChange }: RevisionMet
           ]}
           onChange={(value) => onChange({ subtopic: value })}
           placeholder="Select or create new subtopic..."
+          disabled={isSubsection}
         />
       </div>
+
+      {/* Sub-sub-topic field (only for subsections) */}
+      {isSubsection && (
+        <div className="mb-4">
+          <label className="admin-label">Sub-sub-topic (Subsection Name) *</label>
+          <input
+            type="text"
+            className="admin-input"
+            value={metadata.subSubtopic || ''}
+            onChange={(e) => onChange({ subSubtopic: e.target.value })}
+            placeholder="e.g., Converting Binary to Decimal"
+          />
+          <p className="text-xs text-gray-500 mt-1">This will be the title of the subsection</p>
+        </div>
+      )}
 
       {/* Row 3: Type, Difficulty, Time */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">

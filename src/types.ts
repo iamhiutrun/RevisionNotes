@@ -39,6 +39,7 @@ export interface Metadata {
   level: string;
   topic: string;
   subtopic: string;
+  subSubtopic?: string;
   contentType: string;
   difficulty: string;
   estimatedTime: number;
