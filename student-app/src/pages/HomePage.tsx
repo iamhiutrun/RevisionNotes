@@ -1,39 +1,54 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { revisionContentAPI } from '../services/api';
 import { RevisionContent } from '../types';
 import LoginOverlay from '../components/LoginOverlay';
 
-interface TopicSection {
-  id: number;
+interface Unit {
+  _id: string;
   title: string;
-  icon: string;
-  color: string;
-  borderColor: string;
-  bgColor: string;
-  ringColor: string;
-  subtopics: {
-    id: string;
-    title: string;
-    status: 'completed' | 'in-progress' | 'locked';
-    contentId?: string;
-    createdAt: string;
-  }[];
-  progress: number;
-  completed: number;
-  total: number;
+  description?: string;
+  order: number;
+  sections: Section[];
+}
+
+interface Section {
+  _id: string;
+  title: string;
+  description?: string;
+  order: number;
+  subsections: Subsection[];
+}
+
+interface Subsection {
+  _id: string;
+  title: string;
+  status: string;
+  blocks?: any[];
+}
+
+interface Course {
+  _id: string;
+  title: string;
+  program: string;
+  examBoard: string;
+  examCode: string;
+  units: Unit[];
 }
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const [contents, setContents] = useState<RevisionContent[]>([]);
+  const { courseId } = useParams<{ courseId: string }>();
+  const [course, setCourse] = useState<Course | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showLoginOverlay, setShowLoginOverlay] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
-    fetchContents();
+    if (courseId) {
+      fetchCourse();
+    }
     
     // Check authentication status
     const authStatus = localStorage.getItem('isAuthenticated') === 'true';
@@ -47,76 +62,34 @@ export default function HomePage() {
       
       return () => clearTimeout(timer);
     }
-  }, []);
+  }, [courseId]);
 
-  const fetchContents = async () => {
+  const fetchCourse = async () => {
+    if (!courseId) return;
+    
     try {
       setLoading(true);
-      const response = await revisionContentAPI.getAll({});
-      setContents(response.data);
+      const response = await fetch(`http://localhost:3001/api/courses/${courseId}`);
+      const data = await response.json();
+      setCourse(data.data || data);
       setError(null);
     } catch (err) {
-      setError('Failed to load content. Please try again.');
+      setError('Failed to load course. Please try again.');
       console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  // Group contents by topic
-  const groupContentsByTopic = (): TopicSection[] => {
-    const topicColors = [
-      { color: '#58cc02', borderColor: '#46a302', bgColor: 'bg-[#58cc02]', ringColor: 'ring-primary/10', icon: 'data_object' },
-      { color: '#1cb0f6', borderColor: '#1899d6', bgColor: 'bg-[#1cb0f6]', ringColor: 'ring-blue-100', icon: 'wifi' },
-      { color: '#ce82ff', borderColor: '#a568cc', bgColor: 'bg-[#ce82ff]', ringColor: 'ring-purple-100', icon: 'memory' },
-      { color: '#ff9600', borderColor: '#cc7800', bgColor: 'bg-[#ff9600]', ringColor: 'ring-orange-100', icon: 'code' },
-      { color: '#ff4b4b', borderColor: '#cc3c3c', bgColor: 'bg-[#ff4b4b]', ringColor: 'ring-red-100', icon: 'gavel' },
-    ];
+  const topicColors = [
+    { color: '#58cc02', borderColor: '#46a302', bgColor: 'bg-[#58cc02]', ringColor: 'ring-primary/10', icon: 'data_object' },
+    { color: '#1cb0f6', borderColor: '#1899d6', bgColor: 'bg-[#1cb0f6]', ringColor: 'ring-blue-100', icon: 'wifi' },
+    { color: '#ce82ff', borderColor: '#a568cc', bgColor: 'bg-[#ce82ff]', ringColor: 'ring-purple-100', icon: 'memory' },
+    { color: '#ff9600', borderColor: '#cc7800', bgColor: 'bg-[#ff9600]', ringColor: 'ring-orange-100', icon: 'code' },
+    { color: '#ff4b4b', borderColor: '#cc3c3c', bgColor: 'bg-[#ff4b4b]', ringColor: 'ring-red-100', icon: 'gavel' },
+  ];
 
-    const topicsMap = new Map<string, TopicSection>();
-
-    contents.forEach((content) => {
-      const topic = content.metadata.topic;
-      if (!topicsMap.has(topic)) {
-        const colorIndex = topicsMap.size % topicColors.length;
-        const color = topicColors[colorIndex];
-        topicsMap.set(topic, {
-          id: topicsMap.size + 1,
-          title: topic,
-          icon: color.icon,
-          color: color.color,
-          borderColor: color.borderColor,
-          bgColor: color.bgColor,
-          ringColor: color.ringColor,
-          subtopics: [],
-          progress: 0,
-          completed: 0,
-          total: 0,
-        });
-      }
-
-      const section = topicsMap.get(topic)!;
-      section.subtopics.push({
-        id: content._id,
-        title: content.metadata.subtopic || 'Untitled',
-        status: section.subtopics.length === 0 ? 'completed' : section.subtopics.length === 1 ? 'in-progress' : 'locked',
-        contentId: content._id,
-        createdAt: content.createdAt,
-      });
-      section.total = section.subtopics.length;
-      section.completed = section.subtopics.filter((s) => s.status === 'completed').length;
-      section.progress = section.total > 0 ? (section.completed / section.total) * 100 : 0;
-    });
-
-    // Sort subtopics by creation date (newest first)
-    topicsMap.forEach(topic => {
-      topic.subtopics.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    });
-
-    return Array.from(topicsMap.values());
-  };
-
-  const topics = groupContentsByTopic();
+  const getUnitColor = (index: number) => topicColors[index % topicColors.length];
 
   return (
     <div className="min-h-screen bg-background text-text-main flex flex-col selection:bg-primary/30">
@@ -194,33 +167,32 @@ export default function HomePage() {
           <div className="flex-1 min-w-0">
             {/* Breadcrumb */}
             <nav className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-wide mb-6 overflow-x-auto whitespace-nowrap pb-2">
-              <a href="#" className="hover:text-primary transition-colors">
-                Cambridge IGCSE
-              </a>
-              <span className="material-symbols-outlined text-[14px]">chevron_right</span>
-              <a href="#" className="hover:text-primary transition-colors">
-                Computer Science
-              </a>
-              <span className="material-symbols-outlined text-[14px]">chevron_right</span>
-              <span className="text-text-main bg-primary-pale px-2 py-0.5 rounded text-[10px] text-green-700">
-                0478 / 0984
-              </span>
-              <span className="material-symbols-outlined text-[14px]">chevron_right</span>
-              <span className="text-text-main">Revision Notes</span>
+              <Link to="/" className="hover:text-primary transition-colors">
+                Courses
+              </Link>
+              {course && (
+                <>
+                  <span className="material-symbols-outlined text-[14px]">chevron_right</span>
+                  <span className="text-text-main bg-primary-pale px-2 py-0.5 rounded text-[10px] text-green-700">
+                    {course.examCode}
+                  </span>
+                  <span className="material-symbols-outlined text-[14px]">chevron_right</span>
+                  <span className="text-text-main">{course.program}</span>
+                </>
+              )}
             </nav>
 
             {/* Title */}
             <div className="mb-10">
               <h1 className="text-3xl md:text-5xl font-bold text-text-main mb-4 tracking-tight leading-tight">
-                Cambridge (CIE) IGCSE <br className="hidden md:block" />
-                Computer Science Notes
+                {course?.title || 'Loading...'}
               </h1>
               <div className="flex flex-col md:flex-row md:items-center gap-4 text-text-muted text-lg mb-4">
                 <p className="font-medium">Everything you need to ace your exams.</p>
                 <span className="hidden md:inline w-1.5 h-1.5 rounded-full bg-gray-300"></span>
                 <div className="flex items-center gap-2 text-sm font-bold bg-gray-100 px-3 py-1 rounded-full w-fit">
                   <span className="material-symbols-outlined text-[18px]">verified</span>
-                  <span>Updated for 2023-2025 Syllabus</span>
+                  <span>{course?.examBoard || 'Updated Syllabus'}</span>
                 </div>
               </div>
             </div>
@@ -230,7 +202,7 @@ export default function HomePage() {
               <div className="flex items-center justify-center py-20">
                 <div className="text-center">
                   <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-                  <p className="mt-4 text-gray-600 font-medium">Loading topics...</p>
+                  <p className="mt-4 text-gray-600 font-medium">Loading course...</p>
                 </div>
               </div>
             )}
@@ -240,7 +212,7 @@ export default function HomePage() {
               <div className="text-center py-20">
                 <p className="text-red-500 text-lg font-medium">{error}</p>
                 <button
-                  onClick={fetchContents}
+                  onClick={fetchCourse}
                   className="mt-4 px-8 py-3 bg-primary text-text-main rounded-2xl hover:translate-y-[-2px] transition-transform font-bold shadow-btn"
                 >
                   Try Again
@@ -248,112 +220,99 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* Topic Cards Grid */}
-            {!loading && !error && (
+            {/* Units Grid */}
+            {!loading && !error && course && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {topics.map((topic) => (
-                  <details
-                    key={topic.id}
-                    className={`topic-card group bg-white rounded-3xl shadow-soft border-2 border-transparent hover:border-gray-100 open:ring-4 open:${topic.ringColor} transition-all`}
-                    open={topic.id === 1}
-                  >
-                    <summary className="flex flex-col p-6 cursor-pointer select-none">
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex items-center gap-4">
-                          <div
-                            className={`size-14 rounded-2xl ${topic.bgColor} flex items-center justify-center text-white shadow-sm border-b-4`}
-                            style={{ borderBottomColor: topic.borderColor }}
-                          >
-                            <span className="material-symbols-outlined text-3xl">{topic.icon}</span>
-                          </div>
-                          <div>
+                {course.units && course.units.map((unit, unitIndex) => {
+                  const colorScheme = getUnitColor(unitIndex);
+                  const totalSubsections = unit.sections.reduce((acc, section) => acc + (section.subsections?.length || 0), 0);
+                  const completedSubsections = 0; // TODO: Track completion status
+                  const progress = totalSubsections > 0 ? (completedSubsections / totalSubsections) * 100 : 0;
+                  
+                  return (
+                    <details
+                      key={unit._id}
+                      className={`topic-card group bg-white rounded-3xl shadow-soft border-2 border-transparent hover:border-gray-100 open:ring-4 open:${colorScheme.ringColor} transition-all`}
+                      open={unitIndex === 0}
+                    >
+                      <summary className="flex flex-col p-6 cursor-pointer select-none">
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex items-center gap-4">
                             <div
-                              className="text-xs font-extrabold uppercase tracking-wider mb-1"
-                              style={{ color: topic.color }}
+                              className={`size-14 rounded-2xl ${colorScheme.bgColor} flex items-center justify-center text-white shadow-sm border-b-4`}
+                              style={{ borderBottomColor: colorScheme.borderColor }}
                             >
-                              Section {topic.id}
+                              <span className="material-symbols-outlined text-3xl">{colorScheme.icon}</span>
                             </div>
-                            <h2 className="text-xl font-bold text-text-main">{topic.title}</h2>
+                            <div>
+                              <div
+                                className="text-xs font-extrabold uppercase tracking-wider mb-1"
+                                style={{ color: colorScheme.color }}
+                              >
+                                Unit {unitIndex + 1}
+                              </div>
+                              <h2 className="text-xl font-bold text-text-main">{unit.title}</h2>
+                            </div>
                           </div>
+                          <span className="material-symbols-outlined text-gray-300 group-hover:text-gray-400 transition-colors text-3xl expand-icon">
+                            expand_circle_down
+                          </span>
                         </div>
-                        <span className="material-symbols-outlined text-gray-300 group-hover:text-gray-400 transition-colors text-3xl expand-icon">
-                          expand_circle_down
-                        </span>
-                      </div>
 
-                      {/* Progress Bar */}
-                      <div className="mt-5 w-full bg-gray-100 rounded-full h-2.5 overflow-hidden">
-                        <div
-                          className={`${topic.bgColor} h-full rounded-full transition-all`}
-                          style={{ width: `${topic.progress}%` }}
-                        ></div>
-                      </div>
-                      <div className="mt-2 text-xs font-bold text-gray-400 text-right">
-                        {topic.completed}/{topic.total} Completed
-                      </div>
-                    </summary>
+                        {/* Progress Bar */}
+                        <div className="mt-5 w-full bg-gray-100 rounded-full h-2.5 overflow-hidden">
+                          <div
+                            className={`${colorScheme.bgColor} h-full rounded-full transition-all`}
+                            style={{ width: `${progress}%` }}
+                          ></div>
+                        </div>
+                        <div className="mt-2 text-xs font-bold text-gray-400 text-right">
+                          {completedSubsections}/{totalSubsections} Completed
+                        </div>
+                      </summary>
 
-                    {/* Subtopics */}
-                    <div className="px-6 pb-6 pt-0 border-t border-gray-50 mt-2">
-                      <ul className="flex flex-col gap-2 mt-4">
-                        {topic.subtopics.map((subtopic, index) => (
-                          <li key={subtopic.id}>
-                            {subtopic.status === 'completed' ? (
-                              <Link
-                                to={`/content/${subtopic.contentId}`}
-                                className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition-colors group/item"
-                              >
-                                <div className="flex items-center gap-3">
-                                  <span className="material-symbols-outlined text-primary text-[20px]">
-                                    check_circle
-                                  </span>
-                                  <span className="font-medium text-gray-600 group-hover/item:text-text-main">
-                                    {subtopic.title}
-                                  </span>
-                                </div>
-                                <span className="px-2 py-1 rounded bg-green-100 text-green-700 text-xs font-bold">
-                                  Review
-                                </span>
-                              </Link>
-                            ) : subtopic.status === 'in-progress' ? (
-                              <Link
-                                to={`/content/${subtopic.contentId}`}
-                                className="flex items-center justify-between p-3 rounded-2xl bg-primary-pale/50 transition-colors group/item"
-                              >
-                                <div className="flex items-center gap-3">
-                                  <div className="relative flex items-center justify-center">
-                                    <span className="material-symbols-outlined text-gray-300 text-[20px]">
-                                      circle
-                                    </span>
-                                    <span className="absolute size-2 bg-primary rounded-full animate-pulse"></span>
-                                  </div>
-                                  <span className="font-bold text-text-main">{subtopic.title}</span>
-                                </div>
-                                <button className="px-3 py-1 rounded-lg bg-white border border-green-200 text-green-700 text-xs font-bold shadow-sm">
-                                  Continue
-                                </button>
-                              </Link>
-                            ) : (
-                              <a
-                                href="#"
-                                className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition-colors group/item"
-                              >
-                                <div className="flex items-center gap-3">
-                                  <span className="material-symbols-outlined text-gray-300 text-[20px]">
-                                    lock
-                                  </span>
-                                  <span className="font-medium text-gray-400 group-hover/item:text-gray-600">
-                                    {subtopic.title}
-                                  </span>
-                                </div>
-                              </a>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </details>
-                ))}
+                      {/* Sections and Subsections */}
+                      <div className="px-6 pb-6 pt-0 border-t border-gray-50 mt-2">
+                        <div className="flex flex-col gap-4 mt-4">
+                          {unit.sections && unit.sections.map((section) => (
+                            <div key={section._id}>
+                              {/* Section Header */}
+                              <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-2 px-3">
+                                {section.title}
+                              </h3>
+                              
+                              {/* Subsections List */}
+                              <ul className="flex flex-col gap-2">
+                                {section.subsections && section.subsections.map((subsection, subIndex) => (
+                                  <li key={subsection._id}>
+                                    <Link
+                                      to={`/courses/${courseId}/subsections/${subsection._id}`}
+                                      className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition-colors group/item"
+                                    >
+                                      <div className="flex items-center gap-3">
+                                        <span className="material-symbols-outlined text-gray-300 text-[20px]">
+                                          {subIndex === 0 ? 'play_circle' : 'circle'}
+                                        </span>
+                                        <span className="font-medium text-gray-600 group-hover/item:text-text-main">
+                                          {subsection.title}
+                                        </span>
+                                      </div>
+                                      {subIndex === 0 && (
+                                        <button className="px-3 py-1 rounded-lg bg-white border border-green-200 text-green-700 text-xs font-bold shadow-sm">
+                                          Start
+                                        </button>
+                                      )}
+                                    </Link>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </details>
+                  );
+                })}
 
                 {/* Coming Soon Card */}
                 <div className="bg-gray-50 rounded-3xl border-2 border-dashed border-gray-200 flex flex-col items-center justify-center p-8 text-center min-h-[200px]">

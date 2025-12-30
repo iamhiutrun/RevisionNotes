@@ -11,6 +11,7 @@ function App() {
       <Routes>
         <Route path="/" element={<CoursesPage />} />
         <Route path="/courses/:courseId" element={<HomePage />} />
+        <Route path="/courses/:courseId/subsections/:subsectionId" element={<ContentViewPage />} />
         <Route path="/content/:id" element={<ContentViewPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />

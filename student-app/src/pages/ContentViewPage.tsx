@@ -1,22 +1,24 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { revisionContentAPI } from '../services/api';
-import { RevisionContent, ContentBlock } from '../types';
+import { RevisionContent } from '../types';
 
 export default function ContentViewPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id, courseId, subsectionId } = useParams<{ id?: string; courseId?: string; subsectionId?: string }>();
   const navigate = useNavigate();
   const [content, setContent] = useState<RevisionContent | null>(null);
+  const [subsection, setSubsection] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [progress, setProgress] = useState(40);
-  const [activeSection, setActiveSection] = useState('');
+  const [progress] = useState(40);
 
   useEffect(() => {
     if (id) {
       fetchContent();
+    } else if (courseId && subsectionId) {
+      fetchSubsection();
     }
-  }, [id]);
+  }, [id, courseId, subsectionId]);
 
   const fetchContent = async () => {
     if (!id) return;
@@ -34,14 +36,66 @@ export default function ContentViewPage() {
     }
   };
 
-  const renderBlock = (block: ContentBlock) => {
-    switch (block.type) {
+  const fetchSubsection = async () => {
+    if (!courseId || !subsectionId) return;
+
+    try {
+      setLoading(true);
+      const response = await fetch(`http://localhost:3001/api/courses/${courseId}`);
+      const courseData = await response.json();
+      const course = courseData.data || courseData;
+      
+      // Find subsection in nested structure
+      let foundSubsection: any = null;
+      let parentSection: any = null;
+      let parentUnit: any = null;
+      
+      for (const unit of course.units || []) {
+        for (const section of unit.sections || []) {
+          const sub = (section.subsections || []).find((s: any) => s._id === subsectionId);
+          if (sub) {
+            foundSubsection = sub;
+            parentSection = section;
+            parentUnit = unit;
+            break;
+          }
+        }
+        if (foundSubsection) break;
+      }
+      
+      if (foundSubsection) {
+        // Transform to match content structure
+        setSubsection({
+          ...foundSubsection,
+          metadata: {
+            topic: parentUnit?.title || '',
+            subtopic: parentSection?.title || '',
+            subSubtopic: foundSubsection.title
+          }
+        });
+        setError(null);
+      } else {
+        setError('Subsection not found');
+      }
+    } catch (err) {
+      setError('Failed to load content. Please try again.');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const renderBlock = (block: any) => {
+    // Transform backend block type to frontend type
+    const blockType = block.type === 'heading' ? 'title' : block.type;
+    
+    switch (blockType) {
       case 'title':
         return (
-          <div className="mb-8" key={block.id}>
+          <div className="mb-8" key={block._id || block.id}>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#e7f3ec] dark:bg-[#1f3528] text-[#0d1b13] dark:text-white text-xs font-bold uppercase tracking-wider mb-4">
               <span className="material-symbols-outlined text-[16px]">school</span>
-              {content?.metadata.topic}
+              {(subsection?.metadata?.topic || content?.metadata?.topic)}
             </div>
             <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-[#0d1b13] dark:text-white mb-4">
               {block.content}
@@ -52,7 +106,7 @@ export default function ContentViewPage() {
       case 'text':
         return (
           <p
-            key={block.id}
+            key={block._id || block.id}
             className="text-lg md:text-xl text-gray-600 dark:text-gray-300 leading-relaxed mb-8"
             dangerouslySetInnerHTML={{ __html: block.content }}
           />
@@ -61,9 +115,9 @@ export default function ContentViewPage() {
       case 'section':
         return (
           <section
-            key={block.id}
+            key={block._id || block.id}
             className="bg-surface-light dark:bg-surface-dark rounded-2xl p-6 md:p-8 shadow-card mb-8 border border-gray-100 dark:border-white/5"
-            id={block.id}
+            id={block._id || block.id}
           >
             {block.title && (
               <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
@@ -81,7 +135,7 @@ export default function ContentViewPage() {
         );
 
       case 'callout':
-        const calloutStyles = {
+        const calloutStyles: Record<string, any> = {
           'Key Definition': {
             bg: 'bg-[#e0f2fe] dark:bg-[#0c4a6e]/30',
             border: 'border-blue-400',
@@ -111,11 +165,11 @@ export default function ContentViewPage() {
           },
         };
 
-        const style = calloutStyles[block.calloutType || 'Tip'];
+        const style = calloutStyles[block.calloutType || 'Tip'] || calloutStyles['Tip'];
 
         return (
           <div
-            key={block.id}
+            key={block._id || block.id}
             className={`mb-8 p-6 rounded-2xl ${style.bg} border-l-4 ${style.border} flex gap-4 items-start relative overflow-hidden`}
           >
             <div className={`p-2 ${style.iconBg} rounded-full shrink-0 ${style.iconColor} z-10`}>
@@ -140,7 +194,7 @@ export default function ContentViewPage() {
 
       case 'code':
         return (
-          <section key={block.id} className="mb-10" id={block.id}>
+          <section key={block._id || block.id} className="mb-10" id={block._id || block.id}>
             {block.title && (
               <>
                 <h2 className="text-2xl font-bold mb-4">{block.title}</h2>
@@ -182,9 +236,11 @@ export default function ContentViewPage() {
   };
 
   const getSections = () => {
-    if (!content?.blocks) return [];
-    return content.blocks.filter((b) => b.type === 'section' || b.type === 'code').slice(0, 5);
+    const blocks = subsection?.blocks || content?.blocks || [];
+    return blocks.filter((b: any) => b.type === 'section' || b.type === 'code' || b.type === 'heading').slice(0, 5);
   };
+  
+  const currentData = subsection || content;
 
   if (loading) {
     return (
@@ -197,23 +253,22 @@ export default function ContentViewPage() {
     );
   }
 
-  if (error || !content) {
+  if (error || !currentData) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-background-light dark:bg-background-dark">
         <div className="text-center">
           <p className="text-red-500 text-lg font-medium">{error || 'Content not found'}</p>
           <button
-            onClick={() => navigate('/')}
+            onClick={() => courseId ? navigate(`/courses/${courseId}`) : navigate('/')}
             className="mt-4 px-8 py-3 bg-primary text-text-main rounded-2xl hover:translate-y-[-2px] transition-transform font-bold shadow-[0_4px_0_0_#24c460]"
           >
-            Back to Home
+            Back to Course
           </button>
         </div>
       </div>
     );
   }
 
-  const titleBlock = content.blocks?.find((b) => b.type === 'title');
   const sections = getSections();
 
   return (
@@ -223,7 +278,7 @@ export default function ContentViewPage() {
         <div className="w-full max-w-[1440px] mx-auto px-4 md:px-8 py-3">
           <div className="flex items-center justify-between gap-4">
             <button
-              onClick={() => navigate('/')}
+              onClick={() => courseId ? navigate(`/courses/${courseId}`) : navigate('/')}
               className="flex items-center justify-center size-10 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 transition-colors text-gray-500 dark:text-gray-400"
             >
               <span className="material-symbols-outlined text-2xl">close</span>
@@ -232,7 +287,7 @@ export default function ContentViewPage() {
             {/* Progress Bar */}
             <div className="flex flex-col items-center flex-1 max-w-md">
               <h2 className="text-sm font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
-                {content.metadata.topic}
+                {currentData?.metadata?.topic || 'Course Content'}
               </h2>
               <div className="w-full h-3 bg-[#e7f3ec] dark:bg-[#1f3528] rounded-full overflow-hidden relative">
                 <div
@@ -271,7 +326,7 @@ export default function ContentViewPage() {
                     1
                   </span>
                   <span className="text-sm font-bold text-[#0d1b13] dark:text-white">
-                    {content.metadata.topic}
+                    {currentData?.metadata?.topic || 'Topic'}
                   </span>
                 </div>
                 <span className="material-symbols-outlined text-gray-400 text-sm">expand_more</span>
@@ -281,7 +336,7 @@ export default function ContentViewPage() {
                   href="#"
                   className="px-3 py-2 text-sm font-bold text-[#0d1b13] dark:text-white bg-primary/10 rounded-lg transition-colors flex items-center justify-between"
                 >
-                  <span>{content.metadata.subtopic}</span>
+                  <span>{currentData?.metadata?.subtopic || 'Subtopic'}</span>
                   <div className="size-2 rounded-full bg-primary animate-pulse"></div>
                 </a>
               </div>
@@ -303,8 +358,8 @@ export default function ContentViewPage() {
 
         {/* Main Content Area */}
         <main className="flex-1 min-w-0 w-full">
-          {content.blocks && content.blocks.length > 0 ? (
-            content.blocks.map(renderBlock)
+          {(currentData?.blocks && currentData.blocks.length > 0) ? (
+            currentData.blocks.map((block: any) => renderBlock(block))
           ) : (
             <div className="text-center py-20">
               <div className="inline-flex items-center justify-center size-20 rounded-full bg-gray-100 dark:bg-white/5 mb-4">
@@ -329,10 +384,10 @@ export default function ContentViewPage() {
               </h3>
               <div className="flex flex-col gap-2 relative">
                 <div className="absolute left-6 top-6 bottom-6 w-0.5 bg-gray-100 dark:bg-white/5 -z-10"></div>
-                {sections.map((section, index) => (
+                {sections.map((section: any, index: number) => (
                   <a
-                    key={section.id}
-                    href={`#${section.id}`}
+                    key={section._id || section.id}
+                    href={`#${section._id || section.id}`}
                     className={
                       index === 0
                         ? 'flex items-center gap-3 px-4 py-3 rounded-xl bg-[#e7f3ec] dark:bg-[#1f3528] text-[#0d1b13] dark:text-white transition-colors border border-transparent shadow-sm'
@@ -380,10 +435,10 @@ export default function ContentViewPage() {
 
           <div className="hidden sm:block text-center">
             <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">
-              {content.metadata.difficulty} Level
+              {currentData?.metadata?.difficulty || 'Beginner'} Level
             </p>
             <p className="text-sm font-bold text-[#0d1b13] dark:text-white">
-              {content.metadata.estimatedTime} min read
+              {currentData?.metadata?.estimatedTime || 10} min read
             </p>
           </div>
 
