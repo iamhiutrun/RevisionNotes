@@ -8,9 +8,12 @@ export default function ContentViewPage() {
   const navigate = useNavigate();
   const [content, setContent] = useState<RevisionContent | null>(null);
   const [subsection, setSubsection] = useState<any>(null);
+  const [course, setCourse] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [progress] = useState(40);
+  const [expandedUnits, setExpandedUnits] = useState<Set<string>>(new Set());
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (id) {
@@ -43,14 +46,15 @@ export default function ContentViewPage() {
       setLoading(true);
       const response = await fetch(`http://localhost:3001/api/courses/${courseId}`);
       const courseData = await response.json();
-      const course = courseData.data || courseData;
+      const courseObj = courseData.data || courseData;
+      setCourse(courseObj);
       
       // Find subsection in nested structure
       let foundSubsection: any = null;
       let parentSection: any = null;
       let parentUnit: any = null;
       
-      for (const unit of course.units || []) {
+      for (const unit of courseObj.units || []) {
         for (const section of unit.sections || []) {
           const sub = (section.subsections || []).find((s: any) => s._id === subsectionId);
           if (sub) {
@@ -63,7 +67,11 @@ export default function ContentViewPage() {
         if (foundSubsection) break;
       }
       
-      if (foundSubsection) {
+      if (foundSubsection && parentUnit && parentSection) {
+        // Auto-expand the unit and section containing this subsection
+        setExpandedUnits(new Set([parentUnit._id]));
+        setExpandedSections(new Set([parentSection._id]));
+        
         // Transform to match content structure
         setSubsection({
           ...foundSubsection,
@@ -271,6 +279,66 @@ export default function ContentViewPage() {
 
   const sections = getSections();
 
+  const toggleUnit = (unitId: string) => {
+    setExpandedUnits(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(unitId)) {
+        newSet.delete(unitId);
+      } else {
+        newSet.add(unitId);
+      }
+      return newSet;
+    });
+  };
+
+  const toggleSection = (sectionId: string) => {
+    setExpandedSections(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(sectionId)) {
+        newSet.delete(sectionId);
+      } else {
+        newSet.add(sectionId);
+      }
+      return newSet;
+    });
+  };
+
+  // Get navigation info (previous/next subsections)
+  const getNavigationInfo = () => {
+    if (!course?.units || !subsectionId) {
+      return { previous: null, next: null };
+    }
+
+    const allSubsections: Array<{ unitId: string; sectionId: string; subsectionId: string }> = [];
+    
+    // Flatten all subsections with their parent info
+    course.units.forEach((unit: any) => {
+      unit.sections?.forEach((section: any) => {
+        section.subsections?.forEach((sub: any) => {
+          allSubsections.push({
+            unitId: unit._id,
+            sectionId: section._id,
+            subsectionId: sub._id
+          });
+        });
+      });
+    });
+
+    // Find current index
+    const currentIndex = allSubsections.findIndex(item => item.subsectionId === subsectionId);
+    
+    if (currentIndex === -1) {
+      return { previous: null, next: null };
+    }
+
+    return {
+      previous: currentIndex > 0 ? allSubsections[currentIndex - 1] : null,
+      next: currentIndex < allSubsections.length - 1 ? allSubsections[currentIndex + 1] : null
+    };
+  };
+
+  const navigation = getNavigationInfo();
+
   return (
     <div className="min-h-screen bg-background-light dark:bg-background-dark text-[#0d1b13] dark:text-white flex flex-col pb-24">
       {/* Header */}
@@ -318,29 +386,75 @@ export default function ContentViewPage() {
           <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4 px-2">
             Course Syllabus
           </h3>
-          <nav className="flex flex-col gap-4">
-            <div>
-              <button className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white dark:bg-surface-dark shadow-sm border border-[#e7f3ec] dark:border-[#1f3528] mb-2 group">
-                <div className="flex items-center gap-3">
-                  <span className="flex items-center justify-center size-6 rounded bg-primary text-[#0d1b13] text-xs font-bold">
-                    1
-                  </span>
-                  <span className="text-sm font-bold text-[#0d1b13] dark:text-white">
-                    {currentData?.metadata?.topic || 'Topic'}
-                  </span>
-                </div>
-                <span className="material-symbols-outlined text-gray-400 text-sm">expand_more</span>
-              </button>
-              <div className="flex flex-col gap-1 pl-4 border-l-2 border-primary/20 ml-4 pb-2">
-                <a
-                  href="#"
-                  className="px-3 py-2 text-sm font-bold text-[#0d1b13] dark:text-white bg-primary/10 rounded-lg transition-colors flex items-center justify-between"
+          <nav className="flex flex-col gap-2">
+            {course?.units && course.units.map((unit: any, unitIndex: number) => (
+              <div key={unit._id}>
+                {/* Unit Header */}
+                <button
+                  onClick={() => toggleUnit(unit._id)}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white dark:bg-surface-dark shadow-sm border border-[#e7f3ec] dark:border-[#1f3528] hover:border-primary/30 transition-colors group"
                 >
-                  <span>{currentData?.metadata?.subtopic || 'Subtopic'}</span>
-                  <div className="size-2 rounded-full bg-primary animate-pulse"></div>
-                </a>
+                  <div className="flex items-center gap-3">
+                    <span className="flex items-center justify-center size-6 rounded bg-primary text-[#0d1b13] text-xs font-bold">
+                      {unitIndex + 1}
+                    </span>
+                    <span className="text-sm font-bold text-[#0d1b13] dark:text-white line-clamp-1">
+                      {unit.title}
+                    </span>
+                  </div>
+                  <span className={`material-symbols-outlined text-gray-400 text-sm transition-transform ${expandedUnits.has(unit._id) ? 'rotate-180' : ''}`}>
+                    expand_more
+                  </span>
+                </button>
+
+                {/* Sections */}
+                {expandedUnits.has(unit._id) && unit.sections && (
+                  <div className="ml-4 mt-2 border-l-2 border-gray-200 dark:border-white/10 pl-3 flex flex-col gap-2">
+                    {unit.sections.map((section: any) => (
+                      <div key={section._id}>
+                        {/* Section Header */}
+                        <button
+                          onClick={() => toggleSection(section._id)}
+                          className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 transition-colors group"
+                        >
+                          <span className="text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider line-clamp-1">
+                            {section.title}
+                          </span>
+                          <span className={`material-symbols-outlined text-gray-400 text-sm transition-transform ${expandedSections.has(section._id) ? 'rotate-180' : ''}`}>
+                            expand_more
+                          </span>
+                        </button>
+
+                        {/* Subsections */}
+                        {expandedSections.has(section._id) && section.subsections && (
+                          <div className="flex flex-col gap-1 mt-1">
+                            {section.subsections.map((sub: any) => {
+                              const isActive = sub._id === subsectionId;
+                              return (
+                                <button
+                                  key={sub._id}
+                                  onClick={() => navigate(`/courses/${courseId}/subsections/${sub._id}`)}
+                                  className={`px-3 py-2 text-sm rounded-lg transition-colors flex items-center justify-between ${
+                                    isActive
+                                      ? 'font-bold text-[#0d1b13] dark:text-white bg-primary/10 border border-primary/30'
+                                      : 'font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5'
+                                  }`}
+                                >
+                                  <span className="line-clamp-1">{sub.title}</span>
+                                  {isActive && (
+                                    <div className="size-2 rounded-full bg-primary animate-pulse"></div>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            </div>
+            ))}
           </nav>
 
           <div className="mt-auto pt-6">
@@ -426,8 +540,13 @@ export default function ContentViewPage() {
       <div className="fixed bottom-0 left-0 w-full bg-white dark:bg-[#15281e] border-t border-[#e7f3ec] dark:border-[#1f3528] py-4 z-40 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
         <div className="max-w-[1440px] mx-auto px-4 md:px-8 flex items-center justify-between gap-4">
           <button
-            onClick={() => navigate('/')}
-            className="flex-1 md:flex-none md:w-40 h-12 rounded-2xl border-2 border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400 font-bold uppercase tracking-wide hover:bg-gray-50 dark:hover:bg-white/5 transition-colors flex items-center justify-center gap-2"
+            onClick={() => navigation.previous ? navigate(`/courses/${courseId}/subsections/${navigation.previous.subsectionId}`) : navigate(`/courses/${courseId}`)}
+            disabled={!navigation.previous}
+            className={`flex-1 md:flex-none md:w-40 h-12 rounded-2xl border-2 font-bold uppercase tracking-wide flex items-center justify-center gap-2 transition-colors ${
+              navigation.previous
+                ? 'border-gray-200 dark:border-white/10 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-white/5'
+                : 'border-gray-100 dark:border-white/5 text-gray-300 dark:text-gray-600 cursor-not-allowed'
+            }`}
           >
             <span className="material-symbols-outlined">arrow_back</span>
             <span className="hidden md:inline">Previous</span>
@@ -443,10 +562,15 @@ export default function ContentViewPage() {
           </div>
 
           <button
-            onClick={() => navigate('/')}
-            className="flex-1 md:flex-none md:w-auto px-8 h-12 rounded-2xl bg-primary shadow-[0_4px_0_0_#24c460] hover:translate-y-[2px] hover:shadow-[0_2px_0_0_#24c460] active:translate-y-[4px] active:shadow-none transition-all text-[#0d1b13] font-bold uppercase tracking-wide flex items-center justify-center gap-2"
+            onClick={() => navigation.next ? navigate(`/courses/${courseId}/subsections/${navigation.next.subsectionId}`) : navigate(`/courses/${courseId}`)}
+            disabled={!navigation.next}
+            className={`flex-1 md:flex-none md:w-auto px-8 h-12 rounded-2xl font-bold uppercase tracking-wide flex items-center justify-center gap-2 transition-all ${
+              navigation.next
+                ? 'bg-primary shadow-[0_4px_0_0_#24c460] hover:translate-y-[2px] hover:shadow-[0_2px_0_0_#24c460] active:translate-y-[4px] active:shadow-none text-[#0d1b13]'
+                : 'bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed'
+            }`}
           >
-            <span>Continue</span>
+            <span>{navigation.next ? 'Continue' : 'Completed'}</span>
             <span className="material-symbols-outlined">arrow_forward</span>
           </button>
         </div>
