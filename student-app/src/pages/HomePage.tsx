@@ -40,12 +40,15 @@ export default function HomePage() {
   const navigate = useNavigate();
   const { courseId } = useParams<{ courseId: string }>();
   const [course, setCourse] = useState<Course | null>(null);
+  const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showLoginOverlay, setShowLoginOverlay] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [showCourseSwitcher, setShowCourseSwitcher] = useState(false);
 
   useEffect(() => {
+    fetchAllCourses();
     if (courseId) {
       fetchCourse();
     }
@@ -63,6 +66,16 @@ export default function HomePage() {
       return () => clearTimeout(timer);
     }
   }, [courseId]);
+
+  const fetchAllCourses = async () => {
+    try {
+      const response = await fetch('http://localhost:3001/api/courses');
+      const data = await response.json();
+      setCourses(data.data || data);
+    } catch (err) {
+      console.error('Error fetching courses:', err);
+    }
+  };
 
   const fetchCourse = async () => {
     if (!courseId) return;
@@ -104,10 +117,56 @@ export default function HomePage() {
               <span className="font-bold text-xl tracking-tight hidden sm:block">CS Notes</span>
             </Link>
             <div className="hidden md:flex relative">
-              <button className="flex items-center gap-2 px-4 py-2 rounded-2xl hover:bg-gray-50 text-sm font-bold text-text-muted transition-colors border border-transparent hover:border-gray-200">
-                <span>IGCSE Computer Science</span>
-                <span className="material-symbols-outlined text-[18px]">expand_more</span>
+              <button
+                onClick={() => setShowCourseSwitcher(!showCourseSwitcher)}
+                className="flex items-center gap-2 px-4 py-2 rounded-2xl hover:bg-gray-50 text-sm font-bold text-text-main transition-colors border border-transparent hover:border-gray-200"
+              >
+                <span className="material-symbols-outlined text-primary text-[20px]">menu_book</span>
+                <span className="max-w-[200px] truncate">{course?.title || 'Select Course'}</span>
+                <span className="material-symbols-outlined text-[18px]">{showCourseSwitcher ? 'expand_less' : 'expand_more'}</span>
               </button>
+              
+              {/* Course Switcher Dropdown */}
+              {showCourseSwitcher && (
+                <div className="absolute top-full left-0 mt-2 w-80 bg-white border border-gray-200 rounded-2xl shadow-xl overflow-hidden z-50">
+                  <div className="p-3 border-b border-gray-100 bg-gray-50">
+                    <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      Switch Course
+                    </p>
+                  </div>
+                  <div className="max-h-96 overflow-y-auto">
+                    {courses.map((c: any) => (
+                      <button
+                        key={c._id}
+                        onClick={() => {
+                          setShowCourseSwitcher(false);
+                          navigate(`/courses/${c._id}`);
+                        }}
+                        className={`w-full flex items-start gap-3 px-4 py-3 hover:bg-gray-50 transition-colors text-left ${
+                          c._id === courseId ? 'bg-primary/5 border-l-4 border-primary' : ''
+                        }`}
+                      >
+                        <div className="p-2 rounded-xl bg-primary/10 shrink-0">
+                          <span className="material-symbols-outlined text-[20px] text-primary">school</span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className={`text-sm font-bold line-clamp-1 ${
+                            c._id === courseId ? 'text-primary' : 'text-gray-900'
+                          }`}>
+                            {c.title}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            {c.program} • {c.level}
+                          </p>
+                        </div>
+                        {c._id === courseId && (
+                          <span className="material-symbols-outlined text-primary text-[20px]">check_circle</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

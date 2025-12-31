@@ -422,12 +422,14 @@ export default function ContentViewPage() {
       <header className="sticky top-0 z-50 bg-background-light/95 dark:bg-background-dark/95 backdrop-blur-md border-b border-[#e7f3ec] dark:border-[#1f3528]">
         <div className="w-full max-w-[1440px] mx-auto px-4 md:px-8 py-3">
           <div className="flex items-center justify-between gap-4">
-            <button
-              onClick={() => courseId ? navigate(`/courses/${courseId}`) : navigate('/')}
-              className="flex items-center justify-center size-10 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 transition-colors text-gray-500 dark:text-gray-400"
-            >
-              <span className="material-symbols-outlined text-2xl">close</span>
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => courseId ? navigate(`/courses/${courseId}`) : navigate('/')}
+                className="flex items-center justify-center size-10 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 transition-colors text-gray-500 dark:text-gray-400"
+              >
+                <span className="material-symbols-outlined text-2xl">close</span>
+              </button>
+            </div>
 
             {/* Progress Bar */}
             <div className="flex flex-col items-center flex-1 max-w-md">
