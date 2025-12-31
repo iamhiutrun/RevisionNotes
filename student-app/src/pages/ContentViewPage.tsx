@@ -14,7 +14,7 @@
  */
 
 import { useParams, useNavigate } from 'react-router-dom';
-import { useContentData } from '../hooks/useContentData';
+import { useContentData, useComponentDebug } from '../hooks';
 import { BlockRenderer } from '../components/content/BlockRenderer';
 import {
   ContentHeader,
@@ -42,6 +42,13 @@ export default function ContentViewPage() {
     subsectionId?: string;
   }>();
   const navigate = useNavigate();
+
+  // Debug registration
+  useComponentDebug({
+    name: 'ContentViewPage',
+    filePath: 'src/pages/ContentViewPage.tsx',
+    props: { id, courseId, subsectionId },
+  });
 
   // Data fetching and state management via custom hook
   const {

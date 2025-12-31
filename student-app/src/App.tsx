@@ -4,19 +4,24 @@ import CoursesPage from './pages/CoursesPage';
 import ContentViewPage from './pages/ContentViewPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import { DebugProvider } from './contexts/DebugContext';
+import { DebugOverlay } from './components/debug';
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<CoursesPage />} />
-        <Route path="/courses/:courseId" element={<HomePage />} />
-        <Route path="/courses/:courseId/subsections/:subsectionId" element={<ContentViewPage />} />
-        <Route path="/content/:id" element={<ContentViewPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-      </Routes>
-    </BrowserRouter>
+    <DebugProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<CoursesPage />} />
+          <Route path="/courses/:courseId" element={<HomePage />} />
+          <Route path="/courses/:courseId/subsections/:subsectionId" element={<ContentViewPage />} />
+          <Route path="/content/:id" element={<ContentViewPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+        </Routes>
+        <DebugOverlay />
+      </BrowserRouter>
+    </DebugProvider>
   );
 }
 

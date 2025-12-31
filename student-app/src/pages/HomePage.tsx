@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { coursesAPI } from '../services/api';
+import { useComponentDebug } from '../hooks';
 import LoginOverlay from '../components/LoginOverlay';
 import {
   TOPIC_COLORS,
@@ -56,6 +57,13 @@ export default function HomePage() {
   const [showLoginOverlay, setShowLoginOverlay] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [showCourseSwitcher, setShowCourseSwitcher] = useState(false);
+
+  // Debug registration
+  useComponentDebug({
+    name: 'HomePage',
+    filePath: 'src/pages/HomePage.tsx',
+    props: { courseId },
+  });
 
   useEffect(() => {
     fetchAllCourses();

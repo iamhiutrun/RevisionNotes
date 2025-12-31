@@ -3,3 +3,4 @@
  */
 
 export { useContentData } from './useContentData';
+export { useComponentDebug } from './useComponentDebug';
