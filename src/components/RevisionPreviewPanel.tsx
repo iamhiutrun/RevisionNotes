@@ -99,6 +99,9 @@ export default function RevisionPreviewPanel({ metadata, blocks }: RevisionPrevi
               if (block.type === 'title' || block.type === 'text') return null;
 
               if (block.type === 'section') {
+                const imagePosition = block.imagePosition || 'top';
+                const hasImage = block.imageUrl && imagePosition !== 'none';
+                
                 return (
                   <section
                     key={block.id}
@@ -110,13 +113,49 @@ export default function RevisionPreviewPanel({ metadata, blocks }: RevisionPrevi
                       </span>
                       {block.title || 'Section Title'}
                     </h2>
-                    <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed mb-4" dangerouslySetInnerHTML={{ __html: block.content }} />
-                    {block.imageUrl && (
-                      <div className="w-full aspect-video rounded-lg overflow-hidden relative mt-4">
+                    
+                    {/* Image Top */}
+                    {hasImage && imagePosition === 'top' && (
+                      <div className="mb-3">
                         <img 
                           src={block.imageUrl} 
                           alt={block.title || 'Section image'}
-                          className="w-full h-full object-cover"
+                          className="w-full rounded-lg object-cover"
+                        />
+                      </div>
+                    )}
+                    
+                    {/* Image Left or Right */}
+                    {hasImage && (imagePosition === 'left' || imagePosition === 'right') ? (
+                      <div className={`flex gap-3 items-start ${
+                        imagePosition === 'right' ? 'flex-row-reverse' : ''
+                      }`}>
+                        <div className="w-1/2 shrink-0">
+                          <img 
+                            src={block.imageUrl} 
+                            alt={block.title || 'Section image'}
+                            className="w-full rounded-lg object-cover"
+                          />
+                        </div>
+                        <div 
+                          className="flex-1 text-sm text-gray-600 dark:text-gray-300 leading-relaxed"
+                          dangerouslySetInnerHTML={{ __html: block.content }} 
+                        />
+                      </div>
+                    ) : (
+                      <div 
+                        className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed mb-3"
+                        dangerouslySetInnerHTML={{ __html: block.content }} 
+                      />
+                    )}
+                    
+                    {/* Image Bottom */}
+                    {hasImage && imagePosition === 'bottom' && (
+                      <div className="mt-3">
+                        <img 
+                          src={block.imageUrl} 
+                          alt={block.title || 'Section image'}
+                          className="w-full rounded-lg object-cover"
                         />
                       </div>
                     )}

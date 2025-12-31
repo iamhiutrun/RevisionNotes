@@ -43,6 +43,7 @@ type ContentBlock = {
   content: string;
   title?: string;
   imageUrl?: string;
+  imagePosition?: 'left' | 'right' | 'top' | 'bottom' | 'none';
   calloutType?: string;
   language?: string;
   filename?: string;
@@ -169,9 +170,10 @@ export default function LegacyRevisionEditor() {
         const transformedBlocks = blocks.map((block, index) => {
           // Map type to valid enum values
           let type = block.type;
-          if (type === 'title' || type === 'section') {
+          if (type === 'title') {
             type = 'heading';
           }
+          // Keep 'section' as 'section' - it's now supported in backend
           
           // Map calloutType to valid enum values
           let calloutType = block.calloutType;
@@ -190,6 +192,10 @@ export default function LegacyRevisionEditor() {
             content: block.content,
             language: block.language,
             calloutType,
+            title: block.title,
+            filename: block.filename,
+            imageUrl: block.imageUrl,
+            imagePosition: block.imagePosition,
             order: index
           };
         });
@@ -212,9 +218,10 @@ export default function LegacyRevisionEditor() {
         const transformedBlocks = blocks.map((block, index) => {
           // Map type to valid enum values
           let type = block.type;
-          if (type === 'title' || type === 'section') {
+          if (type === 'title') {
             type = 'heading';
           }
+          // Keep 'section' as 'section' - it's now supported in backend
           
           // Map calloutType to valid enum values
           let calloutType = block.calloutType;
@@ -233,6 +240,10 @@ export default function LegacyRevisionEditor() {
             content: block.content,
             language: block.language,
             calloutType,
+            title: block.title,
+            filename: block.filename,
+            imageUrl: block.imageUrl,
+            imagePosition: block.imagePosition,
             order: index
           };
         });
@@ -381,6 +392,7 @@ export default function LegacyRevisionEditor() {
     if (type === 'section') {
       newBlock.title = '';
       newBlock.imageUrl = '';
+      newBlock.imagePosition = 'top';
     }
 
     setBlocks(prev => [...prev, newBlock]);
@@ -537,12 +549,14 @@ export default function LegacyRevisionEditor() {
             if (foundSubsection.blocks && foundSubsection.blocks.length > 0) {
               const transformedBlocks = foundSubsection.blocks.map((block: any) => ({
                 id: block._id || Date.now().toString() + Math.random(),
-                type: block.type === 'heading' ? 'title' : block.type,
+                type: block.type === 'heading' ? 'title' : block.type, // 'section' stays as 'section'
                 content: block.content || '',
                 language: block.language,
                 calloutType: block.calloutType === 'definition' ? 'definition' : block.calloutType,
-                title: '',
-                filename: ''
+                title: block.title || '',
+                filename: block.filename || '',
+                imageUrl: block.imageUrl || '',
+                imagePosition: block.imagePosition || 'top'
               }));
               setBlocks(transformedBlocks);
             }

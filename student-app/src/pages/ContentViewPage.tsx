@@ -93,7 +93,7 @@ export default function ContentViewPage() {
     }
   };
 
-  const renderBlock = (block: any) => {
+  const renderBlock = (block: any, sectionNumber?: number) => {
     // Transform backend block type to frontend type
     const blockType = block.type === 'heading' ? 'title' : block.type;
     
@@ -135,6 +135,9 @@ export default function ContentViewPage() {
         );
 
       case 'section':
+        const imagePosition = block.imagePosition || 'top';
+        const hasImage = block.imageUrl && imagePosition !== 'none';
+        
         return (
           <section
             key={block._id || block.id}
@@ -144,15 +147,57 @@ export default function ContentViewPage() {
             {block.title && (
               <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
                 <span className="flex items-center justify-center size-8 rounded-full bg-primary/20 text-primary-dark dark:text-primary text-sm font-bold">
-                  {block.id.match(/\d+/)?.[0] || '1'}
+                  {sectionNumber || '1'}
                 </span>
                 {block.title}
               </h2>
             )}
-            <div
-              className="text-gray-600 dark:text-gray-300 leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: block.content }}
-            />
+            
+            {/* Image Top */}
+            {hasImage && imagePosition === 'top' && (
+              <div className="mb-6">
+                <img
+                  src={block.imageUrl}
+                  alt={block.title || 'Section image'}
+                  className="w-full rounded-lg object-cover"
+                />
+              </div>
+            )}
+            
+            {/* Image Left or Right */}
+            {hasImage && (imagePosition === 'left' || imagePosition === 'right') ? (
+              <div className={`flex flex-col md:flex-row gap-6 items-start ${
+                imagePosition === 'right' ? 'md:flex-row-reverse' : ''
+              }`}>
+                <div className="md:w-1/2 shrink-0">
+                  <img
+                    src={block.imageUrl}
+                    alt={block.title || 'Section image'}
+                    className="w-full rounded-lg object-cover"
+                  />
+                </div>
+                <div
+                  className="flex-1 text-gray-600 dark:text-gray-300 leading-relaxed"
+                  dangerouslySetInnerHTML={{ __html: block.content }}
+                />
+              </div>
+            ) : (
+              <div
+                className="text-gray-600 dark:text-gray-300 leading-relaxed"
+                dangerouslySetInnerHTML={{ __html: block.content }}
+              />
+            )}
+            
+            {/* Image Bottom */}
+            {hasImage && imagePosition === 'bottom' && (
+              <div className="mt-6">
+                <img
+                  src={block.imageUrl}
+                  alt={block.title || 'Section image'}
+                  className="w-full rounded-lg object-cover"
+                />
+              </div>
+            )}
           </section>
         );
 
@@ -263,7 +308,21 @@ export default function ContentViewPage() {
 
   const getSections = () => {
     const blocks = subsection?.blocks || content?.blocks || [];
-    return blocks.filter((b: any) => b.type === 'section' || b.type === 'code' || b.type === 'heading').slice(0, 5);
+    // Only include blocks that are actual sections or code blocks with meaningful structure
+    return blocks.filter((b: any) => {
+      // Include section blocks
+      if (b.type === 'section') return true;
+      
+      // Include code blocks
+      if (b.type === 'code') return true;
+      
+      // For heading blocks, only include if they're short (likely actual headings, not HTML content)
+      if (b.type === 'heading' && b.content && b.content.length < 200 && !b.content.includes('<ul')) {
+        return true;
+      }
+      
+      return false;
+    }).slice(0, 5);
   };
   
   const currentData = subsection || content;
@@ -491,7 +550,16 @@ export default function ContentViewPage() {
         {/* Main Content Area */}
         <main className="flex-1 min-w-0 w-full">
           {(currentData?.blocks && currentData.blocks.length > 0) ? (
-            currentData.blocks.map((block: any) => renderBlock(block))
+            (() => {
+              let sectionCount = 0;
+              return currentData.blocks.map((block: any) => {
+                if (block.type === 'section') {
+                  sectionCount++;
+                  return renderBlock(block, sectionCount);
+                }
+                return renderBlock(block);
+              });
+            })()
           ) : (
             <div className="text-center py-20">
               <div className="inline-flex items-center justify-center size-20 rounded-full bg-gray-100 dark:bg-white/5 mb-4">
@@ -530,7 +598,7 @@ export default function ContentViewPage() {
                       {section.type === 'code' ? 'code' : 'book_2'}
                     </span>
                     <span className={index === 0 ? 'font-bold text-sm' : 'font-medium text-sm'}>
-                      {section.title || `Section ${index + 1}`}
+                      {section.title || section.content?.substring(0, 50) || `Section ${index + 1}`}
                     </span>
                   </a>
                 ))}

@@ -52,6 +52,15 @@ export default function SectionCard({ block, onChange, onDelete }: SectionCardPr
 
   return (
     <div className="group relative p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-surface-dark shadow-sm">
+      <div className="absolute -right-8 top-2 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col gap-1">
+        <button 
+          onClick={() => onDelete(block.id)}
+          className="text-gray-400 hover:text-red-500"
+        >
+          <span className="material-symbols-outlined text-[18px]">delete</span>
+        </button>
+      </div>
+      
       <div className="flex items-center justify-between mb-2 pb-2 border-b border-gray-100 dark:border-gray-800">
         <span className="text-xs font-bold text-gray-400 uppercase">Section Card</span>
         <button className="text-gray-400 hover:text-gray-600">
@@ -75,6 +84,26 @@ export default function SectionCard({ block, onChange, onDelete }: SectionCardPr
         data-placeholder="Content..."
         suppressContentEditableWarning
       />
+      
+      {/* Image Position Controls */}
+      <div className="mt-3 flex items-center gap-2">
+        <label className="text-xs font-bold text-gray-500 dark:text-gray-400">Image Position:</label>
+        <div className="flex gap-1">
+          {['top', 'left', 'right', 'bottom', 'none'].map((position) => (
+            <button
+              key={position}
+              onClick={() => onChange(block.id, { imagePosition: position as any })}
+              className={`px-2 py-1 text-xs font-bold rounded transition-colors ${
+                (block.imagePosition || 'top') === position
+                  ? 'bg-primary text-green-900'
+                  : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+              }`}
+            >
+              {position.charAt(0).toUpperCase() + position.slice(1)}
+            </button>
+          ))}
+        </div>
+      </div>
       
       {/* Image Section */}
       <div className="mt-4">

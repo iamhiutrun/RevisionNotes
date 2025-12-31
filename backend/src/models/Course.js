@@ -3,17 +3,25 @@ const mongoose = require('mongoose');
 const contentBlockSchema = new mongoose.Schema({
   type: {
     type: String,
-    enum: ['text', 'heading', 'code', 'callout', 'list'],
+    enum: ['text', 'heading', 'code', 'callout', 'list', 'section'],
     required: true,
   },
   content: {
     type: String,
     required: true,
   },
+  title: String,
   language: String,
+  filename: String,
+  imageUrl: String,
+  imagePosition: {
+    type: String,
+    enum: ['left', 'right', 'top', 'bottom', 'none'],
+    default: 'top'
+  },
   calloutType: {
     type: String,
-    enum: ['info', 'warning', 'tip', 'definition'],
+    enum: ['info', 'warning', 'tip', 'definition', 'Exam Tip', 'Key Definition', 'Warning'],
   },
   listType: {
     type: String,
