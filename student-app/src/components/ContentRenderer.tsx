@@ -18,7 +18,7 @@ export default function ContentRenderer({ blocks }: ContentRendererProps) {
         return (
           <div
             key={block.id}
-            className="text-lg text-gray-700 dark:text-gray-300 leading-relaxed mb-6 prose prose-lg max-w-none"
+            className="text-lg text-gray-700 dark:text-gray-300 leading-relaxed mb-6"
             dangerouslySetInnerHTML={{ __html: block.content }}
           />
         );
@@ -32,7 +32,7 @@ export default function ContentRenderer({ blocks }: ContentRendererProps) {
               </h2>
             )}
             <div
-              className="prose prose-lg max-w-none mb-4 text-gray-700 dark:text-gray-300"
+              className="text-gray-700 dark:text-gray-300 mb-4"
               dangerouslySetInnerHTML={{ __html: block.content }}
             />
             {block.imageUrl && (
@@ -48,27 +48,35 @@ export default function ContentRenderer({ blocks }: ContentRendererProps) {
         );
 
       case 'callout':
-        const calloutStyles = {
-          'Key Definition': 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800',
-          'Tip': 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800',
-          'Warning': 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800',
+        const calloutConfig: Record<string, any> = {
+          'definition': {
+            style: 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800',
+            icon: '📘',
+            label: 'Key Definition'
+          },
+          'tip': {
+            style: 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800',
+            icon: '💡',
+            label: 'Exam Tip'
+          },
+          'warning': {
+            style: 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800',
+            icon: '⚠️',
+            label: 'Warning'
+          }
         };
-        const calloutIcons = {
-          'Key Definition': '📘',
-          'Tip': '💡',
-          'Warning': '⚠️',
-        };
-        const style = calloutStyles[block.calloutType as keyof typeof calloutStyles] || 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700';
-        const icon = calloutIcons[block.calloutType as keyof typeof calloutIcons] || '📌';
+        
+        const calloutType = (block.calloutType || 'tip').toLowerCase();
+        const config = calloutConfig[calloutType] || calloutConfig['tip'];
 
         return (
-          <div key={block.id} className={`rounded-xl p-6 border-l-4 mb-6 ${style}`}>
+          <div key={block.id} className={`rounded-xl p-6 border-l-4 mb-6 ${config.style}`}>
             <h3 className="font-bold text-lg mb-2 flex items-center gap-2 text-text-main dark:text-white">
-              <span>{icon}</span>
-              {block.calloutType}: {block.title}
+              <span>{config.icon}</span>
+              {block.title || config.label}
             </h3>
             <div
-              className="prose max-w-none text-gray-700 dark:text-gray-300"
+              className="text-gray-700 dark:text-gray-300"
               dangerouslySetInnerHTML={{ __html: block.content }}
             />
           </div>

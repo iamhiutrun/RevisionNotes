@@ -99,6 +99,20 @@ export default function ContentViewPage() {
     
     switch (blockType) {
       case 'title':
+        // Check if content contains HTML tags
+        const isHtmlContent = /<\/?[a-z][\s\S]*>/i.test(block.content);
+        
+        if (isHtmlContent) {
+          // Render as HTML content
+          return (
+            <div
+              key={block._id || block.id}
+              className="text-lg md:text-xl text-gray-600 dark:text-gray-300 leading-relaxed mb-8"
+              dangerouslySetInnerHTML={{ __html: block.content }}
+            />
+          );
+        }
+        
         return (
           <div className="mb-8" key={block._id || block.id}>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#e7f3ec] dark:bg-[#1f3528] text-[#0d1b13] dark:text-white text-xs font-bold uppercase tracking-wider mb-4">
@@ -113,7 +127,7 @@ export default function ContentViewPage() {
 
       case 'text':
         return (
-          <p
+          <div
             key={block._id || block.id}
             className="text-lg md:text-xl text-gray-600 dark:text-gray-300 leading-relaxed mb-8"
             dangerouslySetInnerHTML={{ __html: block.content }}
@@ -136,7 +150,7 @@ export default function ContentViewPage() {
               </h2>
             )}
             <div
-              className="text-gray-600 dark:text-gray-300 leading-relaxed prose dark:prose-invert max-w-none"
+              className="text-gray-600 dark:text-gray-300 leading-relaxed"
               dangerouslySetInnerHTML={{ __html: block.content }}
             />
           </section>
@@ -144,7 +158,7 @@ export default function ContentViewPage() {
 
       case 'callout':
         const calloutStyles: Record<string, any> = {
-          'Key Definition': {
+          'definition': {
             bg: 'bg-[#e0f2fe] dark:bg-[#0c4a6e]/30',
             border: 'border-blue-400',
             iconBg: 'bg-blue-100 dark:bg-blue-900/50',
@@ -152,8 +166,9 @@ export default function ContentViewPage() {
             iconColor: 'text-blue-600 dark:text-blue-400',
             titleColor: 'text-blue-800 dark:text-blue-200',
             textColor: 'text-blue-900/80 dark:text-blue-100/80',
+            label: 'Key Definition'
           },
-          'Tip': {
+          'tip': {
             bg: 'bg-amber-50 dark:bg-amber-900/20',
             border: 'border-amber-400',
             iconBg: 'bg-amber-100 dark:bg-amber-900/40',
@@ -161,8 +176,9 @@ export default function ContentViewPage() {
             iconColor: 'text-amber-600 dark:text-amber-400',
             titleColor: 'text-amber-800 dark:text-amber-200',
             textColor: 'text-amber-900/80 dark:text-amber-100/80',
+            label: 'Exam Tip'
           },
-          'Warning': {
+          'warning': {
             bg: 'bg-red-50 dark:bg-red-900/20',
             border: 'border-red-400',
             iconBg: 'bg-red-100 dark:bg-red-900/40',
@@ -170,10 +186,12 @@ export default function ContentViewPage() {
             iconColor: 'text-red-600 dark:text-red-400',
             titleColor: 'text-red-800 dark:text-red-200',
             textColor: 'text-red-900/80 dark:text-red-100/80',
+            label: 'Warning'
           },
         };
 
-        const style = calloutStyles[block.calloutType || 'Tip'] || calloutStyles['Tip'];
+        const calloutType = (block.calloutType || 'tip').toLowerCase();
+        const style = calloutStyles[calloutType] || calloutStyles['tip'];
 
         return (
           <div
@@ -185,14 +203,14 @@ export default function ContentViewPage() {
             </div>
             <div className="z-10">
               <h3 className={`${style.titleColor} font-bold text-lg mb-1`}>
-                {block.title || block.calloutType}
+                {block.title || style.label}
               </h3>
               <div
                 className={`${style.textColor} text-sm leading-relaxed`}
                 dangerouslySetInnerHTML={{ __html: block.content }}
               />
             </div>
-            {block.calloutType === 'Tip' && (
+            {calloutType === 'tip' && (
               <span className="material-symbols-outlined absolute -right-4 -bottom-4 text-9xl text-amber-100 dark:text-amber-900/20 rotate-12 select-none">
                 emoji_objects
               </span>
