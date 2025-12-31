@@ -199,10 +199,10 @@ export default function CourseForm() {
                   className="w-full rounded-xl border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:bg-white focus:border-primary focus:ring-0 transition-all text-slate-700 cursor-pointer"
                 >
                   <option value="" disabled>Select a program...</option>
-                  <option value="cambridge">Cambridge International</option>
-                  <option value="ap">College Board AP</option>
-                  <option value="ib">International Baccalaureate</option>
-                  <option value="national">National Curriculum</option>
+                  <option value="Cambridge">Cambridge International</option>
+                  <option value="AP">College Board AP</option>
+                  <option value="IB">International Baccalaureate</option>
+                  <option value="National">National Curriculum</option>
                 </select>
               </div>
               <div>

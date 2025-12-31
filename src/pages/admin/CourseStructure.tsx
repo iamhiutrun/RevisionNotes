@@ -68,14 +68,14 @@ export default function CourseStructure() {
           title: section.title,
           type: 'section',
           status: section.status || 'empty',
-          expanded: false,
+          expanded: true,
           parentUnitId: unit._id,
           children: (section.subsections || []).map((subsection: any) => ({
             _id: subsection._id,
             title: subsection.title,
             type: 'subsection',
             status: subsection.status || 'draft',
-            expanded: false,
+            expanded: true,
             parentUnitId: unit._id,
             parentId: section._id,
             children: []

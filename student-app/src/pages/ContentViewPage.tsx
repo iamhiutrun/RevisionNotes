@@ -141,7 +141,7 @@ export default function ContentViewPage() {
         return (
           <section
             key={block._id || block.id}
-            className="bg-surface-light dark:bg-surface-dark rounded-2xl p-6 md:p-8 shadow-card mb-8 border border-gray-100 dark:border-white/5"
+            className="bg-surface-light dark:bg-surface-dark rounded-2xl p-6 md:p-8 shadow-card mb-8 border border-gray-100 dark:border-white/5 scroll-mt-32"
             id={block._id || block.id}
           >
             {block.title && (
@@ -265,7 +265,7 @@ export default function ContentViewPage() {
 
       case 'code':
         return (
-          <section key={block._id || block.id} className="mb-10" id={block._id || block.id}>
+          <section key={block._id || block.id} className="mb-10 scroll-mt-32" id={block._id || block.id}>
             {block.title && (
               <>
                 <h2 className="text-2xl font-bold mb-4">{block.title}</h2>
@@ -459,11 +459,11 @@ export default function ContentViewPage() {
       {/* Main Content */}
       <div className="flex-1 w-full max-w-[1440px] mx-auto flex flex-col lg:flex-row gap-6 lg:gap-8 px-4 md:px-6 py-8">
         {/* Left Sidebar - Course Navigation */}
-        <aside className="hidden lg:flex w-60 xl:w-64 shrink-0 flex-col h-[calc(100vh-120px)] sticky top-24 overflow-y-auto custom-scroll pr-2">
+        <aside className="hidden lg:flex w-60 xl:w-64 shrink-0 flex-col h-[calc(100vh-120px)] sticky top-24 pr-2 overflow-hidden">
           <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4 px-2">
             Course Syllabus
           </h3>
-          <nav className="flex flex-col gap-2">
+          <nav className="flex flex-col gap-2 overflow-y-auto custom-scroll flex-1 pb-4">
             {course?.units && course.units.map((unit: any, unitIndex: number) => (
               <div key={unit._id}>
                 {/* Unit Header */}
@@ -505,22 +505,60 @@ export default function ContentViewPage() {
                         {/* Subsections */}
                         {expandedSections.has(section._id) && section.subsections && (
                           <div className="flex flex-col gap-1 mt-1">
-                            {section.subsections.map((sub: any) => {
+                            {section.subsections.map((sub: any, subIndex: number) => {
                               const isActive = sub._id === subsectionId;
+                              // Calculate progress (for demo: active=40%, others based on position)
+                              const progress = isActive ? 40 : (subIndex < section.subsections.findIndex((s: any) => s._id === subsectionId) ? 100 : 0);
+                              const circumference = 2 * Math.PI * 8; // radius = 8
+                              const strokeDashoffset = circumference - (progress / 100) * circumference;
+                              
                               return (
                                 <button
                                   key={sub._id}
                                   onClick={() => navigate(`/courses/${courseId}/subsections/${sub._id}`)}
-                                  className={`px-3 py-2 text-sm rounded-lg transition-colors flex items-center justify-between ${
+                                  className={`px-2 py-2 text-sm rounded-lg transition-colors flex items-center gap-2 ${
                                     isActive
                                       ? 'font-bold text-[#0d1b13] dark:text-white bg-primary/10 border border-primary/30'
                                       : 'font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5'
                                   }`}
                                 >
-                                  <span className="line-clamp-1">{sub.title}</span>
-                                  {isActive && (
-                                    <div className="size-2 rounded-full bg-primary animate-pulse"></div>
-                                  )}
+                                  {/* Circular Progress Indicator */}
+                                  <div className="relative shrink-0">
+                                    <svg className="size-5 -rotate-90" viewBox="0 0 20 20">
+                                      {/* Background circle */}
+                                      <circle
+                                        cx="10"
+                                        cy="10"
+                                        r="8"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        className="text-gray-200 dark:text-gray-700"
+                                      />
+                                      {/* Progress circle */}
+                                      <circle
+                                        cx="10"
+                                        cy="10"
+                                        r="8"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeDasharray={circumference}
+                                        strokeDashoffset={strokeDashoffset}
+                                        strokeLinecap="round"
+                                        className={`transition-all duration-300 ${
+                                          progress === 100 ? 'text-primary' : isActive ? 'text-amber-500' : 'text-gray-400'
+                                        }`}
+                                      />
+                                    </svg>
+                                    {/* Checkmark for completed */}
+                                    {progress === 100 && (
+                                      <div className="absolute inset-0 flex items-center justify-center">
+                                        <span className="material-symbols-outlined text-[12px] text-primary">check</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                  <span className="line-clamp-1 flex-1 text-left">{sub.title}</span>
                                 </button>
                               );
                             })}
@@ -576,8 +614,8 @@ export default function ContentViewPage() {
         </main>
 
         {/* Right Sidebar - Table of Contents */}
-        <aside className="hidden xl:block w-60 shrink-0 h-[calc(100vh-120px)] sticky top-24 overflow-y-auto custom-scroll pl-2">
-          <nav className="flex flex-col gap-6">
+        <aside className="hidden xl:block w-60 shrink-0 h-[calc(100vh-120px)] sticky top-24 pl-2 overflow-hidden">
+          <nav className="flex flex-col gap-6 overflow-y-auto custom-scroll h-full pb-4">
             <div>
               <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4 px-2">
                 Table of Contents

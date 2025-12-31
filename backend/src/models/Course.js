@@ -133,7 +133,7 @@ const courseSchema = new mongoose.Schema({
   program: {
     type: String,
     required: [true, 'Program is required'],
-    enum: ['GCSE', 'A-Level', 'AP', 'IB', 'Cambridge'],
+    enum: ['GCSE', 'A-Level', 'AP', 'IB', 'Cambridge', 'National'],
   },
   level: {
     type: String,
@@ -145,7 +145,7 @@ const courseSchema = new mongoose.Schema({
   },
   examBoard: {
     type: String,
-    required: [true, 'Exam board is required'],
+    default: '',
   },
   description: {
     type: String,
