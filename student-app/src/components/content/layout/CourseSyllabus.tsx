@@ -44,15 +44,25 @@ export function CourseSyllabus({
       </h3>
 
       <nav className="flex flex-col gap-2 overflow-y-auto custom-scroll flex-1 pb-4">
-        {course.units.map((unit: any, unitIndex: number) => (
+        {course.units.map((unit: any, unitIndex: number) => {
+          const isUnitExpanded = expandedUnits.has(unit._id);
+          const hasActiveSubsection = unit.sections?.some((section: any) =>
+            section.subsections?.some((sub: any) => sub._id === subsectionId)
+          );
+          
+          return (
           <div key={unit._id}>
             {/* Unit Header */}
             <button
               onClick={() => onToggleUnit(unit._id)}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white dark:bg-surface-dark shadow-sm border border-[#e7f3ec] dark:border-[#1f3528] hover:border-primary/30 transition-colors group"
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl transition-all ${
+                hasActiveSubsection
+                  ? 'bg-white dark:bg-surface-dark shadow-md border-2 border-primary/30'
+                  : 'bg-gray-50 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 border border-transparent'
+              }`}
             >
               <div className="flex items-center gap-3">
-                <span className="flex items-center justify-center size-6 rounded bg-primary text-[#0d1b13] text-xs font-bold">
+                <span className="flex items-center justify-center size-8 rounded-full bg-primary text-[#0d1b13] text-sm font-bold">
                   {unitIndex + 1}
                 </span>
                 <span className="text-sm font-bold text-[#0d1b13] dark:text-white line-clamp-1">
@@ -61,7 +71,7 @@ export function CourseSyllabus({
               </div>
               <span
                 className={`material-symbols-outlined text-gray-400 text-sm transition-transform ${
-                  expandedUnits.has(unit._id) ? 'rotate-180' : ''
+                  isUnitExpanded ? 'rotate-180' : ''
                 }`}
               >
                 expand_more
@@ -69,8 +79,8 @@ export function CourseSyllabus({
             </button>
 
             {/* Sections */}
-            {expandedUnits.has(unit._id) && unit.sections && (
-              <div className="ml-4 mt-2 border-l-2 border-gray-200 dark:border-white/10 pl-3 flex flex-col gap-2">
+            {isUnitExpanded && unit.sections && (
+              <div className="ml-4 mt-2 border-l-2 border-primary pl-3 flex flex-col gap-2">
                 {unit.sections.map((section: any) => (
                   <div key={section._id}>
                     {/* Section Header */}
@@ -162,7 +172,8 @@ export function CourseSyllabus({
               </div>
             )}
           </div>
-        ))}
+          );
+        })}
       </nav>
 
       {/* Pro Tip Card */}

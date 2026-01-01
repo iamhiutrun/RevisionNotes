@@ -215,7 +215,7 @@ export default function CourseForm() {
                   className="w-full rounded-xl border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:bg-white focus:border-primary focus:ring-0 transition-all text-slate-700 cursor-pointer"
                 >
                   <option value="" disabled>Select level...</option>
-                  <option value="ICGSE">IGCSE</option>
+                  <option value="IGCSE">IGCSE</option>
                   <option value="GCSE">GCSE</option>
                   <option value="O Level">O Level</option>
                   <option value="AS Level">AS Level</option>

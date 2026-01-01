@@ -14,6 +14,7 @@
  */
 
 import { useParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
 import { useContentData, useComponentDebug } from '../hooks';
 import { BlockRenderer } from '../components/content/BlockRenderer';
 import {
@@ -42,6 +43,7 @@ export default function ContentViewPage() {
     subsectionId?: string;
   }>();
   const navigate = useNavigate();
+  const [scrollProgress, setScrollProgress] = useState(0);
 
   // Debug registration
   useComponentDebug({
@@ -89,6 +91,26 @@ export default function ContentViewPage() {
     }
   };
 
+  // Calculate scroll progress
+  useEffect(() => {
+    const handleScroll = () => {
+      const windowHeight = window.innerHeight;
+      const documentHeight = document.documentElement.scrollHeight;
+      const scrollTop = window.scrollY;
+      const totalScrollable = documentHeight - windowHeight;
+      
+      if (totalScrollable > 0) {
+        const progress = (scrollTop / totalScrollable) * 100;
+        setScrollProgress(Math.min(100, Math.max(0, progress)));
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll);
+    handleScroll(); // Calculate initial progress
+    
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
   // Loading state
   if (loading) {
     return <LoadingState />;
@@ -105,7 +127,7 @@ export default function ContentViewPage() {
       {/* Header */}
       <ContentHeader
         courseId={courseId}
-        progress={DEFAULT_VALUES.PROGRESS}
+        progress={scrollProgress}
         topic={currentData?.metadata?.topic}
       />
 

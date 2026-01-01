@@ -21,7 +21,7 @@ connectDB();
 app.use(helmet());
 app.use(morgan('dev'));
 app.use(cors({
-  origin: process.env.ALLOWED_ORIGINS?.split(',') || '*',
+  origin: true, // Allow all origins in development
   credentials: true,
 }));
 app.use(express.json({ limit: '50mb' })); // For base64 images
@@ -61,11 +61,13 @@ app.use((err, req, res, next) => {
 
 // Start server
 const PORT = process.env.PORT || 3001;
-app.listen(PORT, () => {
+const HOST = '0.0.0.0'; // Listen on all network interfaces
+app.listen(PORT, HOST, () => {
   console.log(`
 🚀 Server running in ${process.env.NODE_ENV || 'development'} mode
 📡 Port: ${PORT}
-🔗 API: http://localhost:${PORT}/api
+🔗 Local API: http://localhost:${PORT}/api
+🌐 Network API: http://192.168.0.103:${PORT}/api
 💚 Health: http://localhost:${PORT}/health
   `);
 });

@@ -174,18 +174,9 @@ export default function LegacyRevisionEditor() {
             type = 'heading';
           }
           // Keep 'section' as 'section' - it's now supported in backend
-          
-          // Map calloutType to valid enum values
+      
           let calloutType = block.calloutType;
-          if (calloutType === 'Key Definition') {
-            calloutType = 'definition';
-          } else if (calloutType === 'Important') {
-            calloutType = 'warning';
-          } else if (calloutType === 'Tip') {
-            calloutType = 'tip';
-          } else if (calloutType === 'Info') {
-            calloutType = 'info';
-          }
+          // No transformation needed - already using correct values
           
           return {
             type,
@@ -223,17 +214,9 @@ export default function LegacyRevisionEditor() {
           }
           // Keep 'section' as 'section' - it's now supported in backend
           
-          // Map calloutType to valid enum values
+          // Map calloutType - now use lowercase values that match backend
           let calloutType = block.calloutType;
-          if (calloutType === 'Key Definition') {
-            calloutType = 'definition';
-          } else if (calloutType === 'Important') {
-            calloutType = 'warning';
-          } else if (calloutType === 'Tip') {
-            calloutType = 'tip';
-          } else if (calloutType === 'Info') {
-            calloutType = 'info';
-          }
+          // No transformation needed - already using correct values
           
           return {
             type,
@@ -324,7 +307,7 @@ export default function LegacyRevisionEditor() {
     {
       id: '2',
       type: 'text',
-      content: "Computers don't understand words or decimal numbers like we do. At their core, they only understand two states: **On** and **Off**.",
+      content: "Computers don't understand words or decimal numbers like we do. At their core, they only understand two states: On and Off.",
     },
     {
       id: '3',
@@ -338,20 +321,6 @@ export default function LegacyRevisionEditor() {
       calloutType: 'definition',
       title: 'Bit',
       content: 'A Bit (short for Binary Digit) is the smallest unit of data in a computer. It has a single binary value, either 0 or 1.',
-    },
-    {
-      id: '5',
-      type: 'code',
-      language: 'Java',
-      filename: 'Main.java',
-      content: `public class BinaryExample {
-    public static void main(String[] args) {
-        // A binary string representing the number 5
-        String binaryString = "0101";
-        int decimalValue = Integer.parseInt(binaryString, 2);
-        System.out.println(decimalValue); // Output: 5
-    }
-}`,
     },
   ]);
 
@@ -552,7 +521,7 @@ export default function LegacyRevisionEditor() {
                 type: block.type === 'heading' ? 'title' : block.type, // 'section' stays as 'section'
                 content: block.content || '',
                 language: block.language,
-                calloutType: block.calloutType === 'definition' ? 'definition' : block.calloutType,
+                calloutType: block.calloutType, // Keep calloutType as-is
                 title: block.title || '',
                 filename: block.filename || '',
                 imageUrl: block.imageUrl || '',

@@ -20,7 +20,7 @@ export interface AnswerOption {
 
 // Revision Content Admin Types
 export type BlockType = 'title' | 'text' | 'section' | 'callout' | 'code';
-export type CalloutType = 'Key Definition' | 'Exam Tip' | 'Warning';
+export type CalloutType = 'definition' | 'tip' | 'warning' | 'example' | 'note' | 'review';
 
 export interface ContentBlock {
   id: string;

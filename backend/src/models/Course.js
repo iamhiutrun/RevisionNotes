@@ -21,7 +21,7 @@ const contentBlockSchema = new mongoose.Schema({
   },
   calloutType: {
     type: String,
-    enum: ['info', 'warning', 'tip', 'definition', 'Exam Tip', 'Key Definition', 'Warning'],
+    enum: ['info', 'warning', 'tip', 'definition', 'Exam Tip', 'Key Definition', 'Warning', 'example'],
   },
   listType: {
     type: String,

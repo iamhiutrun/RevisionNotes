@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { API_CONFIG, API_ENDPOINTS } from '../constants/apiConstants';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -24,7 +25,7 @@ export default function RegisterPage() {
       setLoading(true);
       setError('');
       
-      const response = await fetch('http://localhost:3001/api/auth/register', {
+      const response = await fetch(`${API_CONFIG.BASE_URL}${API_ENDPOINTS.AUTH_REGISTER}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

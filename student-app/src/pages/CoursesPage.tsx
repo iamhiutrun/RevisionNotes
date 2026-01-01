@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { API_CONFIG, API_ENDPOINTS } from '../constants/apiConstants';
 
 interface Course {
   _id: string;
@@ -41,7 +42,7 @@ export default function CoursesPage() {
 
   const fetchCourses = async () => {
     try {
-      const response = await fetch('http://localhost:3001/api/courses?status=published', {
+      const response = await fetch(`${API_CONFIG.BASE_URL}${API_ENDPOINTS.COURSES}?status=published`, {
         headers: {
           'Cache-Control': 'no-cache',
         },

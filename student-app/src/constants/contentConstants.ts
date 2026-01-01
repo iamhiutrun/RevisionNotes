@@ -34,6 +34,36 @@ export const CALLOUT_STYLES = {
     textColor: 'text-red-900/80 dark:text-red-100/80',
     label: 'Warning'
   },
+  example: {
+    bg: 'bg-purple-50 dark:bg-purple-900/20',
+    border: 'border-purple-400',
+    iconBg: 'bg-purple-100 dark:bg-purple-900/40',
+    icon: 'integration_instructions',
+    iconColor: 'text-purple-600 dark:text-purple-400',
+    titleColor: 'text-purple-800 dark:text-purple-200',
+    textColor: 'text-purple-900/80 dark:text-purple-100/80',
+    label: 'Example'
+  },
+  note: {
+    bg: 'bg-green-50 dark:bg-green-900/20',
+    border: 'border-green-400',
+    iconBg: 'bg-green-100 dark:bg-green-900/40',
+    icon: 'sticky_note_2',
+    iconColor: 'text-green-600 dark:text-green-400',
+    titleColor: 'text-green-800 dark:text-green-200',
+    textColor: 'text-green-900/80 dark:text-green-100/80',
+    label: 'Note'
+  },
+  review: {
+    bg: 'bg-indigo-50 dark:bg-indigo-900/20',
+    border: 'border-indigo-400',
+    iconBg: 'bg-indigo-100 dark:bg-indigo-900/40',
+    icon: 'rate_review',
+    iconColor: 'text-indigo-600 dark:text-indigo-400',
+    titleColor: 'text-indigo-800 dark:text-indigo-200',
+    textColor: 'text-indigo-900/80 dark:text-indigo-100/80',
+    label: 'Self Review'
+  },
 } as const;
 
 export const PROGRESS_CONFIG = {
