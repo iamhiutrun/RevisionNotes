@@ -114,7 +114,7 @@ router.post('/', verifyToken, async (req, res) => {
     const { title, program, level, examCode, examBoard, description, visibility } = req.body;
     
     // Validation
-    if (!title || !program || !level || !examCode || !examBoard) {
+    if (!title || !program || !level || !examCode) {
       return res.status(400).json({ message: 'Missing required fields' });
     }
     
@@ -142,7 +142,7 @@ router.post('/', verifyToken, async (req, res) => {
 // PUT update course
 router.put('/:id', verifyToken, async (req, res) => {
   try {
-    const { title, program, level, examCode, examBoard, description, visibility } = req.body;
+    const { title, program, level, examCode, examBoard, description, visibility, status } = req.body;
     
     const course = await Course.findById(req.params.id);
     
@@ -150,14 +150,14 @@ router.put('/:id', verifyToken, async (req, res) => {
       return res.status(404).json({ message: 'Course not found' });
     }
     
-    // Update fields
+    console.log('Updating course with data:', req.body);
     if (title) course.title = title;
     if (program) course.program = program;
     if (level) course.level = level;
     if (examCode) course.examCode = examCode;
     if (examBoard) course.examBoard = examBoard;
     if (description !== undefined) course.description = description;
-    if (visibility) course.visibility = visibility;
+    if (status) course.visibility = status;
     
     await course.save();
     

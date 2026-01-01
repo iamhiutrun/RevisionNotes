@@ -36,9 +36,9 @@ function App() {
           {/* Route for editing existing subsections */}
           <Route path="/admin/courses/:courseId/subsections/:subsectionId/edit" element={<ProtectedRoute><LegacyRevisionEditor /></ProtectedRoute>} />
           <Route path="/admin/courses/:courseId/units/:unitId/sections/:sectionId/flashcards" element={<ProtectedRoute><AdminLayout><FlashcardManagement /></AdminLayout></ProtectedRoute>} />
-          <Route path="/admin/courses/:courseId/units/:unitId/sections/:sectionId/questions" element={<ProtectedRoute><AdminLayout><QuestionManagement /></AdminLayout></ProtectedRoute>} />
+          <Route path="/admin/questions" element={<ProtectedRoute><AdminLayout><QuestionManagement /></AdminLayout></ProtectedRoute>} />
         
-        {/* Legacy Revision Editor Route */}
+        {/* Legacy Revision Editor Route */} 
         <Route path="/revision-editor" element={<ProtectedRoute><LegacyRevisionEditor /></ProtectedRoute>} />
         
         {/* Placeholder routes for future pages */}

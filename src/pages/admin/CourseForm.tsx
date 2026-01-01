@@ -199,10 +199,11 @@ export default function CourseForm() {
                   className="w-full rounded-xl border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:bg-white focus:border-primary focus:ring-0 transition-all text-slate-700 cursor-pointer"
                 >
                   <option value="" disabled>Select a program...</option>
-                  <option value="Cambridge">Cambridge International</option>
+                  <option value="CAMBRIDGE">Cambridge International</option>
                   <option value="AP">College Board AP</option>
                   <option value="IB">International Baccalaureate</option>
-                  <option value="National">National Curriculum</option>
+                  <option value="EDEXCEL"> Pearson Edexcel</option>
+
                 </select>
               </div>
               <div>
@@ -214,12 +215,13 @@ export default function CourseForm() {
                   className="w-full rounded-xl border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:bg-white focus:border-primary focus:ring-0 transition-all text-slate-700 cursor-pointer"
                 >
                   <option value="" disabled>Select level...</option>
-                  <option value="igcse">IGCSE</option>
-                  <option value="gcse">GCSE</option>
-                  <option value="o_level">O Level</option>
-                  <option value="as_level">AS Level</option>
-                  <option value="a_level">A Level</option>
-                  <option value="ap">Advanced Placement</option>
+                  <option value="ICGSE">IGCSE</option>
+                  <option value="GCSE">GCSE</option>
+                  <option value="O Level">O Level</option>
+                  <option value="AS Level">AS Level</option>
+                  <option value="A Level">A Level</option>
+                  <option value="AP">AP</option>
+                  <option value="IB">IB</option>
                 </select>
               </div>
               <div className="md:col-span-2">
