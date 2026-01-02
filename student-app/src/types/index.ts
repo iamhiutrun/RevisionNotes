@@ -44,7 +44,13 @@ export interface Question {
 export interface QuestionSet {
   _id: string;
   title: string;
+  description: string;
+  course: string;
+  program: string[];
+  difficulty: 'Easy' | 'Medium' | 'Hard';
+  topics: string[];
   questions: Question[];
+  status: 'draft' | 'published';
   createdAt: string;
   updatedAt: string;
 }

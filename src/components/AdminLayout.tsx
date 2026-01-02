@@ -31,10 +31,10 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const navItems = [
     { path: '/admin', icon: 'dashboard', label: 'Dashboard', exact: true },
     { path: '/admin/courses', icon: 'school', label: 'Courses' },
+    { path: '/admin/question-sets', icon: 'quiz', label: 'Question Sets' },
     { path: '/admin/units', icon: 'book_2', label: 'Units' },
     { path: '/admin/sections', icon: 'library_books', label: 'Sections' },
     { path: '/revision-editor', icon: 'edit_document', label: 'Legacy Editor', color: 'text-amber-600' },
-    { path: '/admin/questions', icon: 'quiz', label: 'Questions' },
     { path: '/admin/flashcards', icon: 'style', label: 'Flashcards' },
     { path: '/admin/users', icon: 'group', label: 'Users' },
     { path: '/admin/analytics', icon: 'bar_chart', label: 'Analytics' },

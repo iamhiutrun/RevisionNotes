@@ -404,26 +404,32 @@ export default function HomePage() {
                 Study Tools
               </h3>
               <div className="grid gap-3">
-                {STUDY_TOOLS.map((tool) => (
-                  <a
-                    key={tool.id}
-                    href="#"
-                    className="flex items-center gap-3 p-3 rounded-2xl hover:bg-gray-50 transition-colors group"
-                  >
-                    <div className={`size-10 rounded-xl ${tool.bgColor} ${tool.textColor} flex items-center justify-center shadow-sm`}>
-                      <span className="material-symbols-outlined">{tool.icon}</span>
-                    </div>
-                    <div>
-                      <div className={`font-bold text-sm text-text-main ${tool.hoverColor} transition-colors`}>
-                        {tool.title}
+                {STUDY_TOOLS.map((tool) => {
+                  const isExamQuestions = tool.id === 'exam-questions';
+                  const Component = isExamQuestions ? Link : 'a';
+                  const linkProps = isExamQuestions ? { to: '/question-sets' } : { href: '#' };
+                  
+                  return (
+                    <Component
+                      key={tool.id}
+                      {...linkProps}
+                      className="flex items-center gap-3 p-3 rounded-2xl hover:bg-gray-50 transition-colors group"
+                    >
+                      <div className={`size-10 rounded-xl ${tool.bgColor} ${tool.textColor} flex items-center justify-center shadow-sm`}>
+                        <span className="material-symbols-outlined">{tool.icon}</span>
                       </div>
-                      <div className="text-xs text-gray-400">{tool.description}</div>
-                    </div>
-                    <span className="material-symbols-outlined ml-auto text-gray-300 text-sm">
-                      arrow_forward
-                    </span>
-                  </a>
-                ))}
+                      <div>
+                        <div className={`font-bold text-sm text-text-main ${tool.hoverColor} transition-colors`}>
+                          {tool.title}
+                        </div>
+                        <div className="text-xs text-gray-400">{tool.description}</div>
+                      </div>
+                      <span className="material-symbols-outlined ml-auto text-gray-300 text-sm">
+                        arrow_forward
+                      </span>
+                    </Component>
+                  );
+                })}
               </div>
             </div>
 

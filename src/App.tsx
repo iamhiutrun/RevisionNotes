@@ -11,6 +11,8 @@ import SectionManagement from './pages/admin/SectionManagement';
 import SectionEditor from './pages/admin/SectionEditor';
 import FlashcardManagement from './pages/admin/FlashcardManagement';
 import QuestionManagement from './pages/admin/QuestionManagement';
+import QuestionSetManagement from './pages/admin/QuestionSetManagement';
+import QuestionSetEditor from './pages/admin/QuestionSetEditor';
 import LegacyRevisionEditor from './pages/admin/LegacyRevisionEditor';
 
 function App() {
@@ -36,14 +38,15 @@ function App() {
           {/* Route for editing existing subsections */}
           <Route path="/admin/courses/:courseId/subsections/:subsectionId/edit" element={<ProtectedRoute><LegacyRevisionEditor /></ProtectedRoute>} />
           <Route path="/admin/courses/:courseId/units/:unitId/sections/:sectionId/flashcards" element={<ProtectedRoute><AdminLayout><FlashcardManagement /></AdminLayout></ProtectedRoute>} />
-          <Route path="/admin/questions" element={<ProtectedRoute><AdminLayout><QuestionManagement /></AdminLayout></ProtectedRoute>} />
+        <Route path="/admin/question-sets" element={<ProtectedRoute><QuestionSetManagement /></ProtectedRoute>} />
+        <Route path="/admin/question-sets/new" element={<ProtectedRoute><QuestionSetEditor /></ProtectedRoute>} />
+        <Route path="/admin/question-sets/:setId/edit" element={<ProtectedRoute><QuestionSetEditor /></ProtectedRoute>} />
         
         {/* Legacy Revision Editor Route */} 
         <Route path="/revision-editor" element={<ProtectedRoute><LegacyRevisionEditor /></ProtectedRoute>} />
         
         {/* Placeholder routes for future pages */}
         <Route path="/admin/sections" element={<ProtectedRoute><AdminLayout><div className="p-8"><h1 className="text-2xl font-bold">Sections - Coming Soon</h1></div></AdminLayout></ProtectedRoute>} />
-        <Route path="/admin/questions" element={<ProtectedRoute><AdminLayout><div className="p-8"><h1 className="text-2xl font-bold">Questions - Coming Soon</h1></div></AdminLayout></ProtectedRoute>} />
         <Route path="/admin/flashcards" element={<ProtectedRoute><AdminLayout><div className="p-8"><h1 className="text-2xl font-bold">Flashcards - Coming Soon</h1></div></AdminLayout></ProtectedRoute>} />
         <Route path="/admin/users" element={<ProtectedRoute><AdminLayout><div className="p-8"><h1 className="text-2xl font-bold">Users - Coming Soon</h1></div></AdminLayout></ProtectedRoute>} />
         <Route path="/admin/analytics" element={<ProtectedRoute><AdminLayout><div className="p-8"><h1 className="text-2xl font-bold">Analytics - Coming Soon</h1></div></AdminLayout></ProtectedRoute>} />

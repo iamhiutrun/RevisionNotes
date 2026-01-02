@@ -67,7 +67,7 @@ app.listen(PORT, HOST, () => {
 🚀 Server running in ${process.env.NODE_ENV || 'development'} mode
 📡 Port: ${PORT}
 🔗 Local API: http://localhost:${PORT}/api
-🌐 Network API: http://192.168.0.103:${PORT}/api
+🌐 Network API: http://localhost:${PORT}/api
 💚 Health: http://localhost:${PORT}/health
   `);
 });

@@ -49,13 +49,20 @@ export default function AdminDashboard() {
       {/* Quick Actions */}
       <div className="bg-white p-6 rounded-xl border border-[#d0dbe7] shadow-sm">
         <h2 className="text-lg font-bold text-[#0e141b] mb-4">Quick Actions</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <Link
             to="/admin/courses"
             className="flex items-center gap-3 p-4 rounded-lg border border-[#d0dbe7] hover:border-primary hover:bg-primary/5 transition-all group"
           >
             <span className="material-symbols-outlined text-primary">school</span>
             <span className="text-sm font-medium text-[#0e141b] group-hover:text-primary">Manage Courses</span>
+          </Link>
+          <Link
+            to="/admin/question-sets"
+            className="flex items-center gap-3 p-4 rounded-lg border border-[#d0dbe7] hover:border-primary hover:bg-primary/5 transition-all group"
+          >
+            <span className="material-symbols-outlined text-primary">quiz</span>
+            <span className="text-sm font-medium text-[#0e141b] group-hover:text-primary">Question Sets</span>
           </Link>
           <Link
             to="/admin/courses/new"
