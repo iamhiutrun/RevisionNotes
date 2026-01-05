@@ -46,19 +46,19 @@ const MarkdownRenderer = ({ content }: { content: string }) => {
         code({ node, inline, className, children, ...props }: any) {
           const match = /language-(\w+)/.exec(className || '');
           return !inline && match ? (
-            <div className="not-prose text-sm">
+            <div className="not-prose text-sm my-4">
               <SyntaxHighlighter
                 style={vscDarkPlus}
                 language={match[1]}
                 PreTag="div"
-                customStyle={{ borderRadius: '0.5rem', margin: '1rem 0' }}
+                customStyle={{ borderRadius: '0.75rem', padding: '1rem' }}
                 {...props}
               >
                 {String(children).replace(/\n$/, '')}
               </SyntaxHighlighter>
             </div>
           ) : (
-            <code className={`${className} bg-gray-100 dark:bg-gray-800 text-pink-500 rounded px-1 py-0.5 font-mono text-sm`} {...props}>
+            <code className={`${className} bg-gray-100 dark:bg-gray-800 text-pink-500 rounded px-1.5 py-0.5 font-mono text-sm`} {...props}>
               {children}
             </code>
           );
@@ -66,7 +66,26 @@ const MarkdownRenderer = ({ content }: { content: string }) => {
         // Force links to open in new tabs and look styled
         a: ({ node, ...props }) => (
           <a target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" {...props} />
-        )
+        ),
+        // Style tables properly
+        table: ({ node, ...props }) => (
+          <div className="overflow-x-auto my-4">
+            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700 border border-gray-200 dark:border-gray-700 rounded-lg" {...props} />
+          </div>
+        ),
+        th: ({ node, ...props }) => (
+          <th className="px-4 py-2 bg-gray-50 dark:bg-gray-800 text-left text-xs font-bold uppercase tracking-wider" {...props} />
+        ),
+        td: ({ node, ...props }) => (
+          <td className="px-4 py-2 border-t border-gray-200 dark:border-gray-700" {...props} />
+        ),
+        // Style lists
+        ul: ({ node, ...props }) => (
+          <ul className="list-disc list-inside my-2 space-y-1" {...props} />
+        ),
+        ol: ({ node, ...props }) => (
+          <ol className="list-decimal list-inside my-2 space-y-1" {...props} />
+        ),
       }}
     >
       {content}

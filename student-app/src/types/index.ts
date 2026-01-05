@@ -31,6 +31,9 @@ export interface RevisionContent {
 export interface Question {
   id: string;
   question: string;
+  type?: 'mcq' | 'code-output' | 'short-answer' | 'multiple-choice';
+  codeBlock?: string;
+  codeLanguage?: string;
   answers: {
     id: string;
     text: string;
